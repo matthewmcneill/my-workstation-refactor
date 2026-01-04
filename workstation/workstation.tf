@@ -75,7 +75,17 @@ resource "google_workstations_workstation_config" "default" {
 resource "google_workstations_workstation" "default" {
   provider = google-beta
   workstation_id         = "my-workstation"
+  display_name           = "My Workstation" 
   workstation_config_id  = google_workstations_workstation_config.default.workstation_config_id
   workstation_cluster_id = google_workstations_workstation_cluster.default.workstation_cluster_id
   location               = var.region
+}
+
+resource "google_workstations_workstation_iam_member" "member" {
+  provider = google-beta
+  workstation_cluster_id = google_workstations_workstation.default.workstation_cluster_id
+  workstation_config_id = google_workstations_workstation.default.workstation_config_id
+  workstation_id = google_workstations_workstation.default.workstation_id
+  role = "roles/workstations.user"
+  member = "user:${var.workstation_user}"
 }
