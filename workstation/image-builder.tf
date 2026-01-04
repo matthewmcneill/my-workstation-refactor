@@ -57,8 +57,8 @@ resource "google_project_iam_member" "scheduler_cloud_build_invoker" {
 }
 
 resource "google_cloud_scheduler_job" "weekly_build" {
-  name             = "weekly-container-build"
-  description      = "Trigger weekly build of the container image"
+  name             = "weekly-workstation-container-build"
+  description      = "Trigger weekly build of my Cloud Workstation container image"
   schedule         = "0 0 * * 0" # Every Sunday at midnight
   time_zone        = "Etc/UTC"
   attempt_deadline = "320s"
