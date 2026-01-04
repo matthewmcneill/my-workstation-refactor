@@ -18,4 +18,4 @@ RUN echo customising image... && \
     # install btop
     sudo apt install btop \
     # do a final update of packages
-    sudo apt upgrade -y
+    sudo apt update && sudo apt -y upgrade
