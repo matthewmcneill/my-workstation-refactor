@@ -34,7 +34,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   }
 
   filename = "image/cloudbuild.yaml"
-  service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
+  #service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
 
   substitutions = {
     _IMAGE_NAME = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation"
