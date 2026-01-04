@@ -37,7 +37,7 @@ The custom Cloud Workstation Docker image comes pre-installed with the following
     terraform init
     ```
 
-3.  Create a `terraform.tfvars` file and provide values for the required variables. At a minimum, you must provide `tf_sa`, `tf_project`, and `project_id`.
+3.  Create a `terraform.tfvars` file and provide values for the required variables. At a minimum, you must provide `tf_sa`, `tf_project`, `project_id` and `workstation_user`.
 
 4.  Apply the Terraform configuration:
     ```sh
@@ -59,6 +59,7 @@ This configuration will create the following resources:
 -   **Cloud Workstation Cluster:** The cluster to host the workstation.
 -   **Cloud Workstation Config:** The configuration for the workstation instance.
 -   **Cloud Workstation:** The actual workstation instance.
+-   **IAM Binding:** Grants the specified user access to the Cloud Workstation.
 
 ## Inputs
 
@@ -67,6 +68,7 @@ This configuration will create the following resources:
 | tf_sa | Service Account for Terraform - note you must have Service Account Token Creator IAM role for your own account | `string` | n/a | yes |
 | tf_project | GCP project where Terraform state is stored | `string` | n/a | yes |
 | project_id | The Google Cloud project ID. | `string` | n/a | yes |
+| workstation_user | The organisation user that will be granted access to the workstation. | `string` | n/a | yes |
 | region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
 | artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
 | gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. **Note:** You will likely need to change this value. | `string` | `"projects/playpen-123/locations/europe-west4/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"` | no |
