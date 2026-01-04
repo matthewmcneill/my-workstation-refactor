@@ -15,7 +15,7 @@ RUN echo customising image... && \
     # install glab cli
     wget https://gitlab.com/gitlab-org/cli/-/releases/v1.80.4/downloads/glab_1.80.4_linux_amd64.deb && \
     sudo dpkg -i glab_1.80.4_linux_amd64.deb && \
+    # update and upgrade any system packages
+    sudo apt update && sudo apt -y upgrade && \
     # install btop
-    sudo apt install btop \
-    # do a final update of packages
-    sudo apt update && sudo apt -y upgrade
+    sudo apt install btop
