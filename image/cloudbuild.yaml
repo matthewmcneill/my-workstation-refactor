@@ -1,0 +1,15 @@
+
+steps:
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['build', '-t', '${_IMAGE_NAME}:${SHORT_SHA}', '.']
+  dir: 'image'
+
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['tag', '${_IMAGE_NAME}:${SHORT_SHA}', '${_IMAGE_NAME}:latest']
+
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', '${_IMAGE_NAME}:latest']
+
+images:
+- '${_IMAGE_NAME}:${SHORT_SHA}'
+- '${_IMAGE_NAME}:latest'
