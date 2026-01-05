@@ -18,4 +18,49 @@ RUN echo customising image... && \
     # update and upgrade any system packages
     sudo apt update && sudo apt -y upgrade && \
     # install btop
-    sudo apt install btop
+    sudo apt install -y \
+        btop \
+        curl \
+        wget \
+        gnupg2 \
+        software-properties-common \
+        unzip \
+        gnupg \
+        direnv \
+        jq \
+        yamllint \
+        keychain \
+        tcpdump \
+        && \
+    # install uv
+    pip install uv
+
+# Install extensions
+RUN wget -O terraform.vsix $(curl -q https://open-vsx.org/api/hashicorp/terraform/linux-x64 | jq -r '.files.download') \
+    && unzip terraform.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/terraform
+
+RUN wget -O vscode-icons.vsix $(curl -q https://open-vsx.org/api/vscode-icons-team/vscode-icons | jq -r '.files.download') \
+    && unzip vscode-icons.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/vscode-icons
+
+RUN wget -O vscode-yaml.vsix $(curl -q https://open-vsx.org/api/redhat/vscode-yaml | jq -r '.files.download') \
+    && unzip vscode-yaml.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/vscode-yaml
+
+RUN wget -O prettier-vscode.vsix $(curl -q https://open-vsx.org/api/esbenp/prettier-vscode | jq -r '.files.download') \
+    && unzip prettier-vscode.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/prettier-vscode
+
+RUN wget -O python.vsix $(curl -q https://open-vsx.org/api/ms-python/python | jq -r '.files.download') \
+    && unzip python.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/python
+
+RUN wget -O gemini-cli-vscode-ide-companion.vsix $(curl -q https://open-vsx.org/api/Google/gemini-cli-vscode-ide-companion | jq -r '.files.download') \
+    && unzip gemini-cli-vscode-ide-companion.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/gemini-cli-vscode-ide-companion
+    
+RUN wget -O go.vsix $(curl -q https://open-vsx.org/api/golang/Go | jq -r '.files.download') \
+    && unzip golang.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/golang
+
