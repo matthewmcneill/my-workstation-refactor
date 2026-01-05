@@ -2,16 +2,14 @@
 
 This Terraform configuration provisions a complete Cloud Workstation environment. It includes:
 
--   A weekly Cloud Build job to build a custom Cloud Workstation Docker image based on code-oss and push it to an Artifact Registry repository.
--   A Cloud Workstation with a dedicated VPC and NAT Gateway.
+-   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It includes a wide range of useful tools - **contributions welcome**!
+-   All the terraform to deploy a fresh Cloud Workstation with a dedicated VPC and NAT Gateway, a persistent disk to store data and with a timeout to save costs.
 
--   [Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli) installed
--   [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) installed and configured
--   A GCS bucket for Terraform state, specified in `backend.tf`.
--   A service account for Terraform to use, with permissions to impersonate the service account specified in `backend.tf`. **NOTE** This should have 'Owner' permissions on the target project for the workstation
--   **Manual Step:** [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (NOTE: it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
+There are a couple of manual steps required to get started:
 
--   Authenticated to Google Cloud with `gcloud auth application-default login`.
+-   Make sure to override any variables required for your own environment - the defaults are for mine.
+-   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `backend.tf`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
+-   [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
 
 ## Usage
 
