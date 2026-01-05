@@ -8,5 +8,5 @@ images:
 - '${_IMAGE_NAME}:latest'
 
 # used for custom cloud build SA
-#options:
-#  logging: CLOUD_LOGGING_ONLY
+options:
+  logging: CLOUD_LOGGING_ONLY
