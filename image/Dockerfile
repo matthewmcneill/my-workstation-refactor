@@ -70,7 +70,7 @@ RUN wget -O gemini-cli-vscode-ide-companion.vsix $(curl -q https://open-vsx.org/
     && unzip gemini-cli-vscode-ide-companion.vsix "extension/*" \
     && mv extension /opt/code-oss/extensions/gemini-cli-vscode-ide-companion
     
-RUN wget -O go.vsix $(curl -q https://open-vsx.org/api/golang/Go | jq -r '.files.download') \
+RUN wget -O golang.vsix $(curl -q https://open-vsx.org/api/golang/Go | jq -r '.files.download') \
     && unzip golang.vsix "extension/*" \
     && mv extension /opt/code-oss/extensions/golang
 
