@@ -15,6 +15,15 @@ RUN echo customising image... && \
     # install glab cli
     wget https://gitlab.com/gitlab-org/cli/-/releases/v1.80.4/downloads/glab_1.80.4_linux_amd64.deb && \
     sudo dpkg -i glab_1.80.4_linux_amd64.deb && \
+    # install Azure cli
+    curl -sL https://aka.ms/InstallAzureCLIDeb | sudo bash && \
+    # install AWS cli
+    wget "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" && \
+    unzip awscliv2.zip && \
+    sudo ./aws/install && \
+    # Install the Pulumi SDK, including the cli and language runtimes.
+    curl -fsSL https://get.pulumi.com/ | bash -s -- --version $PULUMI_VERSION && \
+    mv ~/.pulumi/bin/* /usr/bin && \
     # update and upgrade any system packages
     sudo apt update && sudo apt -y upgrade && \
     # install btop
