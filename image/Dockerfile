@@ -28,12 +28,13 @@ RUN echo customising image... && \
         gnupg \
         direnv \
         jq \
+        yq \
         yamllint \
         keychain \
         tcpdump \
         && \
-    # install uv
-    pip install uv
+    # install uv (--break-system-packages requierd as there is no debian package for uv yet)
+    pip install --break-system-packages uv
 
 # Install extensions
 RUN wget -O terraform.vsix $(curl -q https://open-vsx.org/api/hashicorp/terraform/linux-x64 | jq -r '.files.download') \
