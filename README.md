@@ -2,7 +2,7 @@
 
 This Terraform configuration provisions a complete Cloud Workstation environment. It includes:
 
--   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It installs a wide range of [useful tools](images/Dockerfile) - **contributions welcome**!
+-   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It installs a wide range of [useful tools](image/Dockerfile) - **contributions welcome**!
 -   All the terraform to deploy a fresh Cloud Workstation with a dedicated VPC and NAT Gateway, a persistent disk to store data and with a timeout to save costs.
 
 There are a couple of manual steps required to get started:
