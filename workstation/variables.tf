@@ -11,15 +11,15 @@ variable "tf_project" {
 }
 
 variable "project_id" {
-  description = "The Google Cloud project ID."
+  description = "The Google Cloud project ID for your Cloud Workstation."
   type        = string
-  default     = "playpen-123"
+  default     = "my-workstation-123"
 }
 
 variable "gitlab_repository" {
   description = "The URI of the linked GitLab repository in Google Cloud Build."
   type        = string
-  default     = "projects/playpen-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"
+  default     = "projects/my-workstation-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"
 }
 
 variable "workstation_user" {

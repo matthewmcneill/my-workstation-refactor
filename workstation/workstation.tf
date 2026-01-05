@@ -1,9 +1,10 @@
 
-### Networking for the Cloud Workstation ###
+#### Networking for the Cloud Workstation ####
 
 resource "google_compute_network" "workstation_vpc" {
   name                    = "workstation-vpc"
   auto_create_subnetworks = false
+  depends_on = [ google_project_service.service ]
 }
 
 resource "google_compute_subnetwork" "workstation_subnet" {
@@ -31,7 +32,7 @@ resource "google_compute_router_nat" "nat" {
   }
 }
 
-### Service account for the workstation
+#### Service account for the workstation ####
 
 resource "google_service_account" "my_workstation_sa" {
   account_id   = "my-workstation-sa"
@@ -64,7 +65,7 @@ resource "google_service_account_iam_member" "my_workstation_sa_service_account_
   member             = "user:${var.workstation_user}"
 }
 
-### Cloud Workstation ####
+#### Cloud Workstation #####
 
 resource "google_workstations_workstation_cluster" "default" {
   provider = google-beta

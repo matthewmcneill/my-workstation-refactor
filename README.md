@@ -8,8 +8,9 @@ This Terraform configuration provisions a complete Cloud Workstation environment
 -   [Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli) installed
 -   [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) installed and configured
 -   A GCS bucket for Terraform state, specified in `backend.tf`.
--   A service account for Terraform to use, with permissions to impersonate the service account specified in `backend.tf`.
--   **Manual Step:** [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (NOTE: it must be in the same region as the Cloud Build Trigger)
+-   A service account for Terraform to use, with permissions to impersonate the service account specified in `backend.tf`. **NOTE** This should have 'Owner' permissions on the target project for the workstation
+-   **Manual Step:** [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (NOTE: it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
+
 -   Authenticated to Google Cloud with `gcloud auth application-default login`.
 
 ## Usage
@@ -30,6 +31,8 @@ This Terraform configuration provisions a complete Cloud Workstation environment
     ```sh
     terraform apply
     ```
+
+**Important Note:** After initial deployment, be sure to manually trigger the Cloud Build to build the image, otherwise the workstation won't have an image to start.
 
 ## Resources
 
@@ -55,11 +58,11 @@ This configuration will create the following resources:
 |------|-------------|------|---------|:--------:|
 | tf_sa | Service Account for Terraform - you must have Service Account Token Creator IAM role for your own account. **Note:** You will likely need to change this value.  | `string` | `"terraform@am-tfstate.iam.gserviceaccount.com"` | no |
 | tf_project | GCP project where Terraform state is stored **Note:** You will likely need to change this value. | `string` | `"am-tfstate"` | no |
-| project_id | The Google Cloud project ID. **Note:** You will likely need to change this value. | `string` | `"playpen-123"` | no |
+| project_id | The Google Cloud project ID. **Note:** You will likely need to change this value. | `string` | `"my-workstation-123"` | no |
 | workstation_user | The organisation user that will be granted access to the workstation. **Note:** You will likely need to change this value. | `string` | `"alex@alexmoore.altostrat.com"` | no |
 | region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
 | artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
-| gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. **Note:** You will likely need to change this value. | `string` | `"projects/playpen-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"` | no |
+| gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. **Note:** You will likely need to change this value. | `string` | `"projects/my-workstation-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"` | no |
 | machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |
 | idle_timeout | The idle timeout in seconds after which the workstation will automatically stop. | `number` | `21600` | no |
 | workstation_disk_size | The size of the persistent disk attached to the workstation. | `number` | `200` | no |

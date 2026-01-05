@@ -1,5 +1,5 @@
 
-### Artifact Registry ###
+#### Artifact Registry ####
 
 resource "google_artifact_registry_repository" "repository" {
   location      = var.region
@@ -14,28 +14,23 @@ resource "google_artifact_registry_repository" "repository" {
       keep_count            = 5
     }
   }
+  depends_on = [ google_project_service.service ]
 }
 
-### Service Account for Cloud Build ###
+#### Service Account for Cloud Build ####
 
 resource "google_service_account" "my_workstation_builder_sa" {
   account_id   = "my-workstation-cloudbuild-sa"
   display_name = "My Workstation Builder Service Account"
 }
 
-resource "google_project_iam_member" "my_workstation_builder_sa_artifactregistry_writer" {
+resource "google_project_iam_member" "my_workstation_builder_sa_builder_role" {
   project = var.project_id
-  role    = "roles/artifactregistry.writer"
+  role    = "roles/cloudbuild.builds.builder"
   member  = "serviceAccount:${google_service_account.my_workstation_builder_sa.email}"
 }
 
-resource "google_project_iam_member" "my_workstation_builder_sa_cloudlogging_writer" {
-  project = var.project_id
-  role    = "roles/logging.logWriter"
-  member  = "serviceAccount:${google_service_account.my_workstation_builder_sa.email}"
-}
-
-### Cloud Build Trigger ###
+#### Cloud Build Trigger ####
 
 resource "google_cloudbuild_trigger" "build_trigger" {
   name     = "weekly-container-build"
@@ -49,18 +44,18 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   }
 
   filename = "image/cloudbuild.yaml"
-  #service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
+  service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
 
   substitutions = {
     _IMAGE_NAME = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation"
   }
 
   depends_on = [
-    google_project_iam_member.my_workstation_builder_sa_artifactregistry_writer,
+    google_project_iam_member.my_workstation_builder_sa_builder_role,
   ]
 }
 
-### Cloud Scheduler ###
+#### Cloud Scheduler ####
 
 resource "google_service_account" "scheduler" {
   account_id   = "my-workstation-scheduler-sa"
