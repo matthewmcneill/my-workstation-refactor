@@ -5,19 +5,6 @@ This Terraform configuration provisions a complete Cloud Workstation environment
 -   A weekly Cloud Build job to build a custom Cloud Workstation Docker image based on code-oss and push it to an Artifact Registry repository.
 -   A Cloud Workstation with a dedicated VPC and NAT Gateway.
 
-## Custom Tools
-
-The custom Cloud Workstation Docker image comes pre-installed with the following tools:
-
--   [Gemini CLI](https://cloud.google.com/sdk/gcloud/reference/gemini)
--   [HashiCorp Packer and Terraform](https://www.hashicorp.com/)
--   [Ollama](https://ollama.com/)
--   [k9s](https://k9scli.io/)
--   [GitLab CLI](https://glab.readthedocs.io/)
--   [btop](https://github.com/aristocratos/btop)
-
-## Prerequisites
-
 -   [Terraform](https://learn.hashicorp.com/tutorials/terraform/install-cli) installed
 -   [Google Cloud SDK](https://cloud.google.com/sdk/docs/install) installed and configured
 -   A GCS bucket for Terraform state, specified in `backend.tf`.
@@ -37,7 +24,7 @@ The custom Cloud Workstation Docker image comes pre-installed with the following
     terraform init
     ```
 
-3.  Create a `terraform.tfvars` file and provide values for the required variables. At a minimum, you must provide `tf_sa`, `tf_project`, `project_id` and `workstation_user`.
+3.  Create a `terraform.tfvars` file and provide values for the required variables. 
 
 4.  Apply the Terraform configuration:
     ```sh
@@ -60,22 +47,19 @@ This configuration will create the following resources:
 -   **Cloud Workstation Config:** The configuration for the workstation instance.
 -   **Cloud Workstation:** The actual workstation instance.
 -   **IAM Binding:** Grants the specified user access to the Cloud Workstation.
+-   **Service Account User IAM Binding:** Grants `workstation_user` the `roles/iam.serviceAccountUser` on the workstation's service account.
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| tf_sa | Service Account for Terraform - note you must have Service Account Token Creator IAM role for your own account | `string` | n/a | yes |
-| tf_project | GCP project where Terraform state is stored | `string` | n/a | yes |
-| project_id | The Google Cloud project ID. | `string` | n/a | yes |
-| workstation_user | The organisation user that will be granted access to the workstation. | `string` | n/a | yes |
+| tf_sa | Service Account for Terraform - you must have Service Account Token Creator IAM role for your own account. **Note:** You will likely need to change this value.  | `string` | `"terraform@am-tfstate.iam.gserviceaccount.com"` | no |
+| tf_project | GCP project where Terraform state is stored **Note:** You will likely need to change this value. | `string` | `"am-tfstate"` | no |
+| project_id | The Google Cloud project ID. **Note:** You will likely need to change this value. | `string` | `"playpen-123"` | no |
+| workstation_user | The organisation user that will be granted access to the workstation. **Note:** You will likely need to change this value. | `string` | `"alex@alexmoore.altostrat.com"` | no |
 | region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
 | artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
-| gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. **Note:** You will likely need to change this value. | `string` | `"projects/playpen-123/locations/europe-west4/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"` | no |
+| gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. **Note:** You will likely need to change this value. | `string` | `"projects/playpen-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"` | no |
 | machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |
 | idle_timeout | The idle timeout in seconds after which the workstation will automatically stop. | `number` | `21600` | no |
 | workstation_disk_size | The size of the persistent disk attached to the workstation. | `number` | `200` | no |
-
-## Outputs
-
-This configuration has no outputs.

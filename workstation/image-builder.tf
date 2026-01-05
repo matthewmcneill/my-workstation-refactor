@@ -1,3 +1,6 @@
+
+### Artifact Registry ###
+
 resource "google_artifact_registry_repository" "repository" {
   location      = var.region
   repository_id = var.artifact_registry_name
@@ -13,8 +16,9 @@ resource "google_artifact_registry_repository" "repository" {
   }
 }
 
+### Service Account for Cloud Build ###
+
 resource "google_service_account" "my_workstation_builder_sa" {
-  
   account_id   = "my-workstation-cloudbuild-sa"
   display_name = "My Workstation Builder Service Account"
 }
@@ -30,6 +34,8 @@ resource "google_project_iam_member" "my_workstation_builder_sa_cloudlogging_wri
   role    = "roles/logging.logWriter"
   member  = "serviceAccount:${google_service_account.my_workstation_builder_sa.email}"
 }
+
+### Cloud Build Trigger ###
 
 resource "google_cloudbuild_trigger" "build_trigger" {
   name     = "weekly-container-build"
@@ -53,6 +59,8 @@ resource "google_cloudbuild_trigger" "build_trigger" {
     google_project_iam_member.my_workstation_builder_sa_artifactregistry_writer,
   ]
 }
+
+### Cloud Scheduler ###
 
 resource "google_service_account" "scheduler" {
   account_id   = "my-workstation-scheduler-sa"
