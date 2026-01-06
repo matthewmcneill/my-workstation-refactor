@@ -86,6 +86,10 @@ resource "google_cloud_scheduler_job" "weekly_build" {
   http_target {
     http_method = "POST"
     uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger.trigger_id}:run"
+    body        = base64encode("{\"source\": {\"branchName\": \"main\"}}")
+    headers     = {
+      "Content-Type" = "application/json"
+    }
 
     oauth_token {
       service_account_email = google_service_account.scheduler.email
