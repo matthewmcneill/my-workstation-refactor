@@ -39,7 +39,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   repository_event_config {
       repository = var.gitlab_repository
       push {
-        branch = "main"
+        branch = "${var.gitlab_branch}"
       }
   }
 
@@ -86,7 +86,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
   http_target {
     http_method = "POST"
     uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger.trigger_id}:run"
-    body        = base64encode("{\"source\": {\"branchName\": \"main\"}}")
+    body        = base64encode("{\"source\": {\"branchName\": \"${var.gitlab_branch}\"}}")
     headers     = {
       "Content-Type" = "application/json"
     }

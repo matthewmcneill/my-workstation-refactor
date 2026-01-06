@@ -22,6 +22,12 @@ variable "gitlab_repository" {
   default     = "projects/my-workstation-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"
 }
 
+variable "gitlab_branch" {
+  description = "The branch to use for the build trigger."
+  type        = string
+  default     = "main"
+}
+
 variable "workstation_user" {
   description = "The organisation user that will be granted access to the workstation."
   type        = string
@@ -43,7 +49,7 @@ variable "artifact_registry_name" {
 variable "machine_type" {
   description = "The machine type for the Cloud Workstation."
   type        = string
-  default     = "e2-standard-4"
+  default     = "t2d-standard-4"
 }
 
 variable "idle_timeout" {

@@ -42,7 +42,7 @@ RUN echo customising image... && \
         keychain \
         tcpdump \
         && \
-    # install uv (--break-system-packages requierd as there is no debian package for uv yet)
+    # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv
 
 # Install extensions
@@ -74,3 +74,10 @@ RUN wget -O golang.vsix $(curl -q https://open-vsx.org/api/golang/Go | jq -r '.f
     && unzip golang.vsix "extension/*" \
     && mv extension /opt/code-oss/extensions/golang
 
+RUN wget -O gitlab-workflow.vsix $(curl -q https://open-vsx.org/api/GitLab/gitlab-workflow | jq -r '.files.download') \
+    && unzip gitlab-workflow.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/gitlab-workflow
+
+RUN wget -O theme-dracula.vsix $(curl -q https://open-vsx.org/api/dracula-theme/theme-dracula | jq -r '.files.download') \
+    && unzip theme-dracula.vsix "extension/*" \
+    && mv extension /opt/code-oss/extensions/theme-dracula
