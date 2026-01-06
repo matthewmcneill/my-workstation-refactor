@@ -68,6 +68,14 @@ resource "google_project_iam_member" "scheduler_cloud_build_invoker" {
   member  = "serviceAccount:${google_service_account.scheduler.email}"
 }
 
+resource "google_service_account_iam_binding" "impersonate-build-sa" {
+    service_account_id = google_service_account.my_workstation_builder_sa.id
+    role               = "roles/iam.serviceAccountUser"
+    members = [
+        "serviceAccount:${google_service_account.scheduler.email}",
+    ]
+}
+
 resource "google_cloud_scheduler_job" "weekly_build" {
   name             = "weekly-workstation-container-build"
   description      = "Trigger weekly build of my Cloud Workstation container image"
