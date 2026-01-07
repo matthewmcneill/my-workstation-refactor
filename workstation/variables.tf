@@ -61,5 +61,5 @@ variable "idle_timeout" {
 variable "workstation_disk_size" {
   description = "The size of the persistent disk attached to the workstation."
   type        = number
-  default     = 200
+  default     = 100
 }
