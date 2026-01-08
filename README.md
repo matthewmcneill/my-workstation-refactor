@@ -7,8 +7,8 @@ This Terraform configuration provisions a complete Cloud Workstation environment
 
 There are a couple of manual steps required to get started:
 
--   Make sure to override any variables required for your own environment - the defaults are for mine.
--   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `backend.tf`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
+-   Make sure to override any variables and create a `gcs.tfbackend` for your own environment - the defaults are for mine.
+-   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `gcs.tfbackend`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
 -   [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
 
 ## Usage
@@ -20,7 +20,7 @@ There are a couple of manual steps required to get started:
 
 2.  Initialize Terraform:
     ```sh
-    terraform init
+    terraform init -backend-config="gcs.tfbackend"
     ```
 
 3.  Create a `terraform.tfvars` file and provide values for the required variables. 
