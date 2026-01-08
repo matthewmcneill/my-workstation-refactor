@@ -1,25 +1,21 @@
 variable "tf_sa" {
   description = "Service Account for Terraform - note you must have Service Account Token Creator IAM role for your own account"
   type        = string
-  default     = "terraform@am-tfstate.iam.gserviceaccount.com"
 }
 
 variable "tf_project" {
   description = "GCP project where Terraform state is stored"
   type        = string
-  default     = "am-tfstate"
 }
 
 variable "project_id" {
   description = "The Google Cloud project ID for your Cloud Workstation."
   type        = string
-  default     = "my-workstation-123"
 }
 
 variable "gitlab_repository" {
   description = "The URI of the linked GitLab repository in Google Cloud Build."
   type        = string
-  default     = "projects/my-workstation-123/locations/europe-west2/connections/ce-gitlab/repositories/google-cloud-ce-googlers-alexmoore-my-workstation"
 }
 
 variable "gitlab_branch" {
@@ -31,7 +27,6 @@ variable "gitlab_branch" {
 variable "workstation_user" {
   description = "The organisation user that will be granted access to the workstation."
   type        = string
-  default     = "alex@alexmoore.altostrat.com"
 }
 
 variable "region" {
