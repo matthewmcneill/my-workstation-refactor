@@ -59,6 +59,7 @@ This configuration will create the following resources:
 | project_id | The Google Cloud project ID. | `string` | | yes |
 | workstation_user | The organisation user that will be granted access to the workstation. | `string` | | yes |
 | region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
+| scheduler_region | The Google Cloud region to run Cloud Scheduler from. | `string` | `"europe-west2"` | no |
 | artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
 | gitlab_repository | The URI of the linked GitLab repository in Google Cloud Build. | `string` | | yes |
 | machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |

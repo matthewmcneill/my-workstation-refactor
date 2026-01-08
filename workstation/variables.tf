@@ -35,6 +35,12 @@ variable "region" {
   default     = "europe-west2"
 }
 
+variable "scheduler_region" {
+  description = "The Google Cloud region to run Cloud Scheduler from."
+  type        = string
+  default     = "europe-west2"
+}
+
 variable "artifact_registry_name" {
   description = "The name of the Artifact Registry repository."
   type        = string
