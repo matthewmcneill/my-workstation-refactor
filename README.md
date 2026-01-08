@@ -9,7 +9,7 @@ There are a couple of manual steps required to get started:
 
 -   Make sure to create a `gcs.tfbackend` and `terraform.tfvars` for your own environment - the examples are for mine.
 -   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `gcs.tfbackend`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
--   [Connect your GitLab repository to Google Cloud Build](https://cloud.google.com/build/docs/automating-builds/gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
+-   [Connect your GitLab repository to Google Cloud Build](https://docs.cloud.google.com/build/docs/automating-builds/gitlab/connect-repo-gitlab) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
 
 ## Usage
 
