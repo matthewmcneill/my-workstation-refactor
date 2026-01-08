@@ -42,6 +42,8 @@ RUN echo customising image... && \
         keychain \
         tcpdump \
         stow \
+        && apt-get remove --purge --auto-remove -y \
+        && rm -rf /var/lib/apt/lists/* \
         && \
     # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv
