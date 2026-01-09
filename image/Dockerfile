@@ -26,7 +26,7 @@ RUN echo customising image... && \
     mv ~/.pulumi/bin/* /usr/bin && \
     # update and upgrade any system packages
     sudo apt update && sudo apt -y upgrade && \
-    # install btop
+    # install packages
     sudo apt install -y \
         btop \
         curl \
@@ -41,6 +41,10 @@ RUN echo customising image... && \
         yamllint \
         keychain \
         tcpdump \
+        stow \
+        zsh \
+        && apt-get remove --purge --auto-remove -y \
+        && rm -rf /var/lib/apt/lists/* \
         && \
     # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv

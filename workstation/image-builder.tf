@@ -82,7 +82,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
   schedule         = "0 0 * * 0" # Every Sunday at midnight
   time_zone        = "Etc/UTC"
   attempt_deadline = "320s"
-  region           = var.region
+  region           = var.scheduler_region
   http_target {
     http_method = "POST"
     uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger.trigger_id}:run"
