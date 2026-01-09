@@ -42,6 +42,7 @@ RUN echo customising image... && \
         keychain \
         tcpdump \
         stow \
+        zsh \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
