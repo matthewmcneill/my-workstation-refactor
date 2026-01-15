@@ -34,3 +34,5 @@ override.tf.json
 .terraformrc
 terraform.rc
 
+# Ignore Firebase debug logs
+*-debug.log
