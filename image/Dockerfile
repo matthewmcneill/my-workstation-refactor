@@ -50,39 +50,6 @@ RUN echo customising image... && \
     # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv
 
-# Install extensions
-RUN wget -O terraform.vsix $(curl -q https://open-vsx.org/api/hashicorp/terraform/linux-x64 | jq -r '.files.download') \
-    && unzip terraform.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/terraform
+# Copy runtime config (extensions, shell scripts, etc)
+COPY scripts/*.sh /etc/workstation-startup.d/
 
-RUN wget -O vscode-icons.vsix $(curl -q https://open-vsx.org/api/vscode-icons-team/vscode-icons | jq -r '.files.download') \
-    && unzip vscode-icons.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/vscode-icons
-
-RUN wget -O vscode-yaml.vsix $(curl -q https://open-vsx.org/api/redhat/vscode-yaml | jq -r '.files.download') \
-    && unzip vscode-yaml.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/vscode-yaml
-
-RUN wget -O prettier-vscode.vsix $(curl -q https://open-vsx.org/api/esbenp/prettier-vscode | jq -r '.files.download') \
-    && unzip prettier-vscode.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/prettier-vscode
-
-RUN wget -O python.vsix $(curl -q https://open-vsx.org/api/ms-python/python | jq -r '.files.download') \
-    && unzip python.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/python
-
-RUN wget -O gemini-cli-vscode-ide-companion.vsix $(curl -q https://open-vsx.org/api/Google/gemini-cli-vscode-ide-companion | jq -r '.files.download') \
-    && unzip gemini-cli-vscode-ide-companion.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/gemini-cli-vscode-ide-companion
-    
-RUN wget -O golang.vsix $(curl -q https://open-vsx.org/api/golang/Go | jq -r '.files.download') \
-    && unzip golang.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/golang
-
-RUN wget -O gitlab-workflow.vsix $(curl -q https://open-vsx.org/api/GitLab/gitlab-workflow | jq -r '.files.download') \
-    && unzip gitlab-workflow.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/gitlab-workflow
-
-RUN wget -O theme-dracula.vsix $(curl -q https://open-vsx.org/api/dracula-theme/theme-dracula | jq -r '.files.download') \
-    && unzip theme-dracula.vsix "extension/*" \
-    && mv extension /opt/code-oss/extensions/theme-dracula
