@@ -43,6 +43,7 @@ RUN echo customising image... && \
         tcpdump \
         stow \
         zsh \
+        python-is-python3 \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
