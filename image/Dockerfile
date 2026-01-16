@@ -7,8 +7,6 @@ RUN echo customising image... && \
     wget -O - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg && \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list && \
     sudo apt update && sudo apt install packer terraform && \
-    # install ollama
-    curl -fsSL https://ollama.com/install.sh | sh && \
     # install k9s
     wget https://github.com/derailed/k9s/releases/latest/download/k9s_linux_amd64.deb && \
     sudo dpkg -i k9s_linux_amd64.deb && \
@@ -42,11 +40,14 @@ RUN echo customising image... && \
         keychain \
         tcpdump \
         stow \
+        zstd \
         zsh \
         python-is-python3 \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
+    # install ollama (must come after ztsd installation)
+    curl -fsSL https://ollama.com/install.sh | sh && \
     # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv
 

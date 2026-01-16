@@ -9,5 +9,5 @@ runuser user -- /opt/code-oss/bin/codeoss-cloudworkstations \
     --install-extension ms-python.python \
     --install-extension Google.gemini-cli-vscode-ide-companion \
     --install-extension golang.Go \
-    --install-extension GitLab.gitlab-workflow \
+    --install-extension charliermarsh.ruff \
     --install-extension dracula-theme.theme-dracula &
