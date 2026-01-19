@@ -10,8 +10,7 @@ resource "google_artifact_registry_repository" "repository" {
     id     = "keep-minimum-versions"
     action = "KEEP"
     most_recent_versions {
-      package_name_prefixes = ["my-workstation"]
-      keep_count            = 5
+      keep_count            = 10
     }
   }
   depends_on = [ google_project_service.service ]
