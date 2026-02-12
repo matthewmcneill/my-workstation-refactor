@@ -10,4 +10,6 @@ runuser user -- /opt/code-oss/bin/codeoss-cloudworkstations \
     --install-extension Google.gemini-cli-vscode-ide-companion \
     --install-extension golang.Go \
     --install-extension charliermarsh.ruff \
-    --install-extension dracula-theme.theme-dracula &
+    --install-extension dracula-theme.theme-dracula \
+    --install-extension humao.rest-client \
+    --install-extension PKief.material-icon-theme &
