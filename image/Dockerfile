@@ -46,6 +46,8 @@ RUN echo customising image... && \
         xz-utils \
         shellcheck \
         htop \
+        moreutils \
+        gettext-base \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
@@ -53,6 +55,9 @@ RUN echo customising image... && \
     curl -fsSL https://ollama.com/install.sh | sh && \
     # install uv (--break-system-packages required as there is no debian package for uv yet)
     pip install --break-system-packages uv && \
+    # install kustomize
+    curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh"  | bash && \
+    mv kustomize /usr/local/bin/ && \
     # Install bun
     wget https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip -O bun.zip && unzip bun.zip bun-linux-x64/bun && mv bun-linux-x64/bun /usr/local/bin/ && chmod +x /usr/local/bin/bun && rm bun.zip && rmdir bun-linux-x64
 
