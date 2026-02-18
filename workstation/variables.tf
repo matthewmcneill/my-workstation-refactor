@@ -13,12 +13,12 @@ variable "project_id" {
   type        = string
 }
 
-variable "gitlab_repository" {
-  description = "The URI of the linked GitLab repository in Google Cloud Build."
+variable "github_repository" {
+  description = "The URI of the linked GitHub repository in Google Cloud Build."
   type        = string
 }
 
-variable "gitlab_branch" {
+variable "github_branch" {
   description = "The branch to use for the build trigger."
   type        = string
   default     = "main"
