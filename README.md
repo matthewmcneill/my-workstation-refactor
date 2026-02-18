@@ -1,9 +1,11 @@
-# My Workstation
+# My Workstation - built for CE by CE :)
 
-This Terraform configuration provisions a complete Cloud Workstation environment. It includes:
+This Terraform configuration provisions a complete, Argolis compliant, Cloud Workstation environment with all the tools you'd typically need in CE in the base image. It includes:
 
 -   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It installs a wide range of [useful tools](image/Dockerfile) - **contributions welcome**!
 -   All the terraform to deploy a fresh Cloud Workstation with a dedicated VPC and NAT Gateway, a persistent disk to store data and with a timeout to save costs.
+
+Note that it does not today provide any machinery for userspace configuration management, that is out of scope.
 
 There are a couple of manual steps required to get started:
 
@@ -61,7 +63,7 @@ This configuration will create the following resources:
 | region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
 | scheduler_region | The Google Cloud region to run Cloud Scheduler from. | `string` | `"europe-west2"` | no |
 | artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
-| github_repository | The URI of the linked GitHab repository in Google Cloud Build. | `string` | | yes |
+| github_repository | The URI of the linked GitHub repository in Google Cloud Build. | `string` | | yes |
 | machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |
 | idle_timeout | The idle timeout in seconds after which the workstation will automatically stop. | `number` | `21600` | no |
 | workstation_disk_size | The size of the persistent disk attached to the workstation. | `number` | `200` | no |
