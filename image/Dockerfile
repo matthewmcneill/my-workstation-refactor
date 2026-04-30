@@ -56,6 +56,7 @@ RUN echo customising image... && \
         moreutils \
         gettext-base \
         gh \
+        dotnet-sdk-10.0 \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
