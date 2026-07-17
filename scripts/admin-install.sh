@@ -30,7 +30,14 @@ EOF
 else
     echo "Using existing terraform.tfvars"
     # Extract project_id from tfvars if it exists, to use in gcloud commands
-    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2)
+    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    
+    # Check if workstation_user is missing
+    if ! grep -q '^workstation_user' terraform.tfvars; then
+        read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+        echo "workstation_user = \"${workstation_user}\"" >> terraform.tfvars
+        echo "Appended workstation_user to terraform.tfvars"
+    fi
 fi
 
 echo "Setting active gcloud project to ${project_id}..."
