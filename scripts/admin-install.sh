@@ -66,5 +66,8 @@ terraform apply $AUTO_APPROVE
 
 echo "=== IMPORTANT NEXT STEP ==="
 echo "To allow developers to build custom Workstation images, you must add your GitHub Personal Access Token to the newly created secret:"
-echo "Run: printf \"YOUR_PAT\" | gcloud secrets versions add github-pat-secret --data-file=-"
+echo "1. Go to GitHub -> Settings -> Developer Settings -> Personal access tokens -> Tokens (classic)"
+echo "2. Generate a new token with the 'repo' and 'read:user' scopes."
+echo "3. Run the following command, replacing <YOUR_PAT> with the generated token:"
+echo "   printf \"<YOUR_PAT>\" | gcloud secrets versions add github-pat-secret --data-file=-"
 
