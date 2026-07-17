@@ -22,7 +22,12 @@ EOF
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
+    # Extract project_id from tfvars if it exists, to use in gcloud commands
+    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2)
 fi
+
+echo "Enabling core GCP APIs required for Terraform..."
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="${project_id}"
 
 echo "Initializing Terraform..."
 terraform init
