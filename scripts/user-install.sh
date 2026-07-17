@@ -53,12 +53,8 @@ if [ "$CREATE_TFVARS" = "true" ]; then
     read -p "Selection [1-6] (default: 1): " image_selection
 
     enable_build_trigger="false"
-<<<<<<< Updated upstream
-    github_repository=""
-=======
     github_app_installation_id="0"
     github_repository_url=""
->>>>>>> Stashed changes
     workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
 
     case "$image_selection" in
@@ -84,18 +80,6 @@ if [ "$CREATE_TFVARS" = "true" ]; then
                 echo "You have chosen to build a custom workstation image."
                 echo "Please ensure your custom repository contains an 'image/Dockerfile' and 'image/cloudbuild.yaml'."
             fi
-<<<<<<< Updated upstream
-            echo "To proceed, you must connect your GitHub fork to Google Cloud Build:"
-            echo "1. Go to the Cloud Console -> Cloud Build -> Repositories (2nd Gen)."
-            echo "2. Connect your GitHub host and link your specific fork."
-            echo "3. Copy the Resource Name of the resulting connection."
-            echo "   Format: projects/.../locations/.../connections/.../repositories/..."
-            echo ""
-            echo "Alternatively, you can list connections via CLI:"
-            echo "  gcloud builds repositories list --connection=<your-connection> --region=<region>"
-            echo "-------------------------"
-            read -p "Enter GitHub Repository Connection Resource Name: " github_repository
-=======
             echo "To proceed, you must have the Google Cloud Build GitHub App installed in your GitHub account."
             echo "1. If you haven't already, go to your GitHub account settings -> Applications -> Installed GitHub Apps."
             echo "2. Check the URL for the Installation ID (e.g. https://github.com/settings/installations/1234567)"
@@ -103,7 +87,6 @@ if [ "$CREATE_TFVARS" = "true" ]; then
             echo "-------------------------"
             read -p "Enter GitHub App Installation ID: " github_app_installation_id
             read -p "Enter GitHub Repository URL (e.g. https://github.com/my-org/my-repo.git): " github_repository_url
->>>>>>> Stashed changes
             ;;
         *)
             # Default to option 1
@@ -116,12 +99,8 @@ region = "${region}"
 workstation_cluster_id = "${workstation_cluster_id}"
 workstation_user = "${workstation_user}"
 enable_build_trigger = ${enable_build_trigger}
-<<<<<<< Updated upstream
-github_repository = "${github_repository}"
-=======
 github_app_installation_id = ${github_app_installation_id}
 github_repository_url = "${github_repository_url}"
->>>>>>> Stashed changes
 EOF
     if [ "$enable_build_trigger" = "false" ]; then
         echo "workstation_image = \"${workstation_image}\"" >> terraform.tfvars
