@@ -69,5 +69,5 @@ echo "To allow developers to build custom Workstation images, you must add your 
 echo "1. Go to GitHub -> Settings -> Developer Settings -> Personal access tokens -> Tokens (classic)"
 echo "2. Generate a new token with the 'repo' and 'read:user' scopes."
 echo "3. Run the following command, replacing <YOUR_PAT> with the generated token:"
-echo "   printf \"<YOUR_PAT>\" | gcloud secrets versions add github-pat-secret --data-file=-"
+echo "   printf \"<YOUR_PAT>\" | gcloud secrets versions add github-pat-secret --data-file=- --project=\"${project_id}\""
 
