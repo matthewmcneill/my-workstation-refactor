@@ -53,6 +53,7 @@ if [ ! -f "terraform.tfvars" ]; then
                 echo "Please ensure you have forked the 'cloud-gtm/my-workstation' repository."
             else
                 echo "You have chosen to build a custom workstation image."
+                echo "Please ensure your custom repository contains an 'image/Dockerfile' and 'image/cloudbuild.yaml'."
             fi
             echo "To proceed, you must connect your GitHub fork to Google Cloud Build:"
             echo "1. Go to the Cloud Console -> Cloud Build -> Repositories (2nd Gen)."
