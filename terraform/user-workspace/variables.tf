@@ -1,12 +1,3 @@
-variable "tf_sa" {
-  description = "Service Account for Terraform - note you must have Service Account Token Creator IAM role for your own account"
-  type        = string
-}
-
-variable "tf_project" {
-  description = "GCP project where Terraform state is stored"
-  type        = string
-}
 
 variable "project_id" {
   description = "The Google Cloud project ID for your Cloud Workstation."
