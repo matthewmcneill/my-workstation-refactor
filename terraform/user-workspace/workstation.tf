@@ -14,7 +14,7 @@ resource "google_workstations_workstation_config" "default" {
         enable_vtpm                 = true
         enable_integrity_monitoring = true
       }
-      service_account = var.workstation_sa_email
+      service_account = google_service_account.my_workstation_sa.email
     }
   }
 
@@ -31,7 +31,7 @@ resource "google_workstations_workstation_config" "default" {
   idle_timeout = "${var.idle_timeout}s"
 
   container {
-    image = var.workstation_image
+    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation" : var.workstation_image
   }
 }
 

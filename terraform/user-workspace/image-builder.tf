@@ -32,6 +32,7 @@ resource "google_project_iam_member" "my_workstation_builder_sa_builder_role" {
 #### Cloud Build Trigger ####
 
 resource "google_cloudbuild_trigger" "build_trigger" {
+  count    = var.enable_build_trigger ? 1 : 0
   name     = "weekly-container-build"
   location = var.region
 
@@ -76,6 +77,7 @@ resource "google_service_account_iam_binding" "impersonate-build-sa" {
 }
 
 resource "google_cloud_scheduler_job" "weekly_build" {
+  count            = var.enable_build_trigger ? 1 : 0
   name             = "weekly-workstation-container-build"
   description      = "Trigger weekly build of my Cloud Workstation container image"
   schedule         = "0 0 * * 0" # Every Sunday at midnight
@@ -84,7 +86,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
   region           = var.scheduler_region
   http_target {
     http_method = "POST"
-    uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger.trigger_id}:run"
+    uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger[0].trigger_id}:run"
     body        = base64encode("{\"source\": {\"branchName\": \"${var.github_branch}\"}}")
     headers     = {
       "Content-Type" = "application/json"
