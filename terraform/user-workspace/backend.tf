@@ -1,6 +1,5 @@
 terraform {
   backend "gcs" {
-    prefix = "my-workstation"
+    prefix = "user-workspace"
   }
-  #experiments = [module_variable_optional_attrs]
 }

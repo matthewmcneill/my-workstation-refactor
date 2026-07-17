@@ -98,10 +98,12 @@ echo "Setting active gcloud project to ${project_id}..."
 gcloud config set project "${project_id}"
 
 echo "Enabling GCP APIs required for User Workspace Terraform..."
-gcloud services enable iam.googleapis.com artifactregistry.googleapis.com workstations.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com --project="${project_id}"
+gcloud services enable iam.googleapis.com artifactregistry.googleapis.com workstations.googleapis.com cloudbuild.googleapis.com cloudscheduler.googleapis.com storage.googleapis.com --project="${project_id}"
+
+state_bucket="${project_id}-tfstate"
 
 echo "Initializing Terraform..."
-terraform init
+terraform init -backend-config="bucket=${state_bucket}"
 
 echo "Validating Terraform configuration..."
 terraform validate

@@ -35,10 +35,19 @@ echo "Setting active gcloud project to ${project_id}..."
 gcloud config set project "${project_id}"
 
 echo "Enabling core GCP APIs required for Terraform..."
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="${project_id}"
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com --project="${project_id}"
+
+state_bucket="${project_id}-tfstate"
+echo "Checking if Terraform state bucket gs://${state_bucket} exists..."
+if ! gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
+    echo "Creating Terraform state bucket gs://${state_bucket}..."
+    gcloud storage buckets create "gs://${state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+else
+    echo "Terraform state bucket gs://${state_bucket} already exists."
+fi
 
 echo "Initializing Terraform..."
-terraform init
+terraform init -backend-config="bucket=${state_bucket}"
 
 echo "Validating Terraform configuration..."
 terraform validate
