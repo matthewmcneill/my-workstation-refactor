@@ -43,3 +43,18 @@ variable "workstation_disk_size" {
   type        = number
   default     = 100
 }
+
+variable "workstation_cluster_id" {
+  description = "The ID of the workstation cluster provided by admin bootstrap."
+  type        = string
+}
+
+variable "workstation_sa_email" {
+  description = "The service account email for the workstation provided by admin bootstrap."
+  type        = string
+}
+
+variable "workstation_image" {
+  description = "The full path to the workstation container image."
+  type        = string
+}
