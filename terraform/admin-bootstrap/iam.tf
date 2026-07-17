@@ -66,3 +66,10 @@ resource "google_service_account_iam_binding" "impersonate-build-sa" {
 }
 
 
+
+#### Grant Tenant User ability to manage IAM on their Workstations ####
+resource "google_project_iam_member" "tenant_policy_admin" {
+  project = var.project_id
+  role    = "roles/workstations.policyAdmin"
+  member  = "user:${var.workstation_user}"
+}
