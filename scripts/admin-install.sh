@@ -1,0 +1,34 @@
+#!/bin/bash
+set -e
+
+echo "=== Admin Bootstrap Installation ==="
+
+# Check dependencies
+command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
+command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+
+cd "$(dirname "$0")/../terraform/admin-bootstrap"
+
+if [ ! -f "terraform.tfvars" ]; then
+    echo "No terraform.tfvars found. Let's create one..."
+    read -p "Enter GCP Project ID: " project_id
+    read -p "Enter Region (default: europe-west2): " region
+    region=${region:-europe-west2}
+    
+    cat <<EOF > terraform.tfvars
+project_id = "${project_id}"
+region = "${region}"
+EOF
+    echo "Saved configuration to terraform.tfvars"
+else
+    echo "Using existing terraform.tfvars"
+fi
+
+echo "Initializing Terraform..."
+terraform init
+
+echo "Validating Terraform configuration..."
+terraform validate
+
+echo "Applying Terraform (Admin Bootstrap Phase)..."
+terraform apply
