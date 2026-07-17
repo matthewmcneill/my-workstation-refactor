@@ -31,6 +31,9 @@ else
     project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2)
 fi
 
+echo "Setting active gcloud project to ${project_id}..."
+gcloud config set project "${project_id}"
+
 echo "Enabling core GCP APIs required for Terraform..."
 gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project="${project_id}"
 
