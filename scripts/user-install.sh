@@ -22,6 +22,7 @@ if [ ! -f "terraform.tfvars" ]; then
     read -p "Enter Region (default: europe-west2): " region
     region=${region:-europe-west2}
     read -p "Enter Workstation Cluster ID: " workstation_cluster_id
+    read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
     
     echo ""
     echo "Please select your Workstation Base Image configuration:"
@@ -29,7 +30,7 @@ if [ ! -f "terraform.tfvars" ]; then
     echo "  2) Google Pre-defined: IntelliJ IDEA"
     echo "  3) Google Pre-defined: PyCharm"
     echo "  4) CE Image: Build the 'my-workstation' image from your GitHub fork"
-    echo "  5) Antigravity Image: Pre-built Antigravity tools (COMING SOON - falls back to Code OSS)"
+    echo "  5) Antigravity Image: Pre-built Antigravity container (Centralized/Public)"
     echo "  6) Custom Image: Build from any other GitHub repository"
     read -p "Selection [1-6] (default: 1): " image_selection
 
@@ -45,8 +46,9 @@ if [ ! -f "terraform.tfvars" ]; then
             workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/pycharm-professional:latest"
             ;;
         5)
-            echo "Note: Centralized Antigravity Image is not yet published. Falling back to Code OSS."
-            workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+            echo "Using the Centralized Antigravity Image."
+            # Note: This requires the registry to be publicly readable (allUsers -> artifactregistry.reader)
+            workstation_image="europe-west1-docker.pkg.dev/mattmcneill-collab-agy/workstation-images/antigravity-kasm:latest"
             ;;
         4|6)
             enable_build_trigger="true"
@@ -79,6 +81,7 @@ if [ ! -f "terraform.tfvars" ]; then
 project_id = "${project_id}"
 region = "${region}"
 workstation_cluster_id = "${workstation_cluster_id}"
+workstation_user = "${workstation_user}"
 enable_build_trigger = ${enable_build_trigger}
 github_repository = "${github_repository}"
 EOF

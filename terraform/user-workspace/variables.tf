@@ -27,7 +27,10 @@ variable "artifact_registry_name" {
   default     = "my-workstation-image"
 }
 
-
+variable "workstation_user" {
+  description = "The organisation user that will be granted access to the workstation."
+  type        = string
+}
 variable "region" {
   description = "The Google Cloud region to deploy resources in."
   type        = string
