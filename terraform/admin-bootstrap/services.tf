@@ -1,7 +1,8 @@
 resource "google_project_service" "service" {
   for_each = toset([
     "compute.googleapis.com",
-    "workstations.googleapis.com"
+    "workstations.googleapis.com",
+    "secretmanager.googleapis.com"
   ])
   project = var.project_id
   service = each.key

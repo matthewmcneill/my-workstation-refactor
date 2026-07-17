@@ -4,10 +4,17 @@ variable "project_id" {
   type        = string
 }
 
-variable "github_repository" {
-  description = "The URI of the linked GitHub repository in Google Cloud Build."
+variable "github_repository_url" {
+  description = "The URL of your GitHub repository (e.g. https://github.com/my-org/my-repo.git)"
   type        = string
 }
+
+variable "github_app_installation_id" {
+  description = "The Installation ID of the Google Cloud Build GitHub App"
+  type        = number
+  default     = 0
+}
+
 
 variable "github_branch" {
   description = "The branch to use for the build trigger."

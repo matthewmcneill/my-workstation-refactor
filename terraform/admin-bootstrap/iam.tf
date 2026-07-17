@@ -65,7 +65,27 @@ resource "google_service_account_iam_binding" "impersonate-build-sa" {
     ]
 }
 
+#### Secret Manager for GitHub PAT ####
 
+resource "google_project_service_identity" "cloudbuild_sa" {
+  provider = google-beta
+  project  = var.project_id
+  service  = "cloudbuild.googleapis.com"
+}
+
+resource "google_secret_manager_secret" "github_token_secret" {
+  secret_id = "github-pat-secret"
+  
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_iam_member" "secret_accessor" {
+  secret_id = google_secret_manager_secret.github_token_secret.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_project_service_identity.cloudbuild_sa.email}"
+}
 
 #### Grant Tenant User ability to manage IAM on their Workstations ####
 resource "google_project_iam_member" "tenant_policy_admin" {

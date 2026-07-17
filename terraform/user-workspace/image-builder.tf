@@ -18,6 +18,27 @@ resource "google_artifact_registry_repository" "repository" {
 
 
 
+#### GitHub Connection for Cloud Build ####
+resource "google_cloudbuildv2_connection" "github_connection" {
+  count    = var.enable_build_trigger ? 1 : 0
+  location = var.region
+  name     = "my-workstation-github-conn"
+
+  github_config {
+    app_installation_id = var.github_app_installation_id
+    authorizer_credential {
+      oauth_token_secret_version = "projects/${var.project_id}/secrets/github-pat-secret/versions/latest"
+    }
+  }
+}
+
+resource "google_cloudbuildv2_repository" "my_repository" {
+  count             = var.enable_build_trigger ? 1 : 0
+  name              = "my-workstation-repo"
+  parent_connection = google_cloudbuildv2_connection.github_connection[0].id
+  remote_uri        = var.github_repository_url
+}
+
 #### Cloud Build Trigger ####
 
 resource "google_cloudbuild_trigger" "build_trigger" {
@@ -26,9 +47,9 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   location = var.region
 
   repository_event_config {
-      repository = var.github_repository
+      repository = google_cloudbuildv2_repository.my_repository[0].id
       push {
-        branch = "${var.github_branch}"
+        branch = "^${var.github_branch}$"
       }
   }
 
