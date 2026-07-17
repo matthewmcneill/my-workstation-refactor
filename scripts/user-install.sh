@@ -21,11 +21,13 @@ if [ ! -f "terraform.tfvars" ]; then
     
     echo ""
     echo "Please select your Workstation Base Image configuration:"
-    echo "  1) Google Pre-defined: Code OSS (Default)"
+    echo "  1) Google Pre-defined: Code OSS (Vanilla Default)"
     echo "  2) Google Pre-defined: IntelliJ IDEA"
     echo "  3) Google Pre-defined: PyCharm"
-    echo "  4) Custom: Enable Cloud Build to build your own custom image"
-    read -p "Selection [1-4] (default: 1): " image_selection
+    echo "  4) Centralized CE Image: Pre-built CE tools (COMING SOON - falls back to Code OSS)"
+    echo "  5) Antigravity Image: Pre-built Antigravity tools (COMING SOON - falls back to Code OSS)"
+    echo "  6) Custom Fork: Build the image from your own GitHub fork using Cloud Build"
+    read -p "Selection [1-6] (default: 1): " image_selection
 
     enable_build_trigger="false"
     github_repository=""
@@ -39,12 +41,27 @@ if [ ! -f "terraform.tfvars" ]; then
             workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/pycharm-professional:latest"
             ;;
         4)
+            echo "Note: Centralized CE Image is not yet published. Falling back to Code OSS."
+            workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+            ;;
+        5)
+            echo "Note: Centralized Antigravity Image is not yet published. Falling back to Code OSS."
+            workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+            ;;
+        6)
             enable_build_trigger="true"
             echo ""
-            echo "To set up the Cloud Build trigger, you need the Resource Name of the Cloud Build Repository connection."
-            echo "Format: projects/.../locations/.../connections/.../repositories/..."
-            echo "You can find this in the Cloud Console under Cloud Build -> Repositories, or by running:"
+            echo "--- CUSTOM FORK BUILD SETUP ---"
+            echo "You have chosen to build the workstation image from your own fork."
+            echo "To do this, you must first connect your GitHub fork to Google Cloud Build."
+            echo "1. Go to the Cloud Console -> Cloud Build -> Repositories (2nd Gen)."
+            echo "2. Connect your GitHub host and link your specific fork."
+            echo "3. Copy the Resource Name of the resulting connection."
+            echo "   Format: projects/.../locations/.../connections/.../repositories/..."
+            echo ""
+            echo "Alternatively, you can list connections via CLI:"
             echo "  gcloud builds repositories list --connection=<your-connection> --region=<region>"
+            echo "-------------------------------"
             read -p "Enter GitHub Repository Connection Resource Name: " github_repository
             ;;
         *)
