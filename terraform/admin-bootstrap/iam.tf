@@ -65,12 +65,4 @@ resource "google_service_account_iam_binding" "impersonate-build-sa" {
     ]
 }
 
-#### Grant user access to the cluster workstations ####
-resource "google_workstations_workstation_cluster_iam_member" "cluster_user" {
-  provider               = google-beta
-  project                = var.project_id
-  location               = var.region
-  workstation_cluster_id = google_workstations_workstation_cluster.default.workstation_cluster_id
-  role                   = "roles/workstations.user"
-  member                 = "user:${var.workstation_user}"
-}
+
