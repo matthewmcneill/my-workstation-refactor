@@ -10,7 +10,9 @@ The current repository has all Terraform in `workstation/`. We need to decompose
 
 ## Status Log
 - **2026-07-17:** User approved plan / decomposition.
+- **2026-07-17:** wo1-admin-bootstrap completed successfully.
+- **2026-07-17:** wo2-user-workspace completed successfully.
 
 ## Work Orders
-- **[ ] [wo1-admin-bootstrap](wo1-admin-bootstrap/WORKORDER.md):** Create the `admin-bootstrap` directory and move infrastructure resources into it.
-- **[ ] [wo2-user-workspace](wo2-user-workspace/WORKORDER.md):** Create the `user-workspace` directory and move workstation config and instance resources into it.
+- **[x] [wo1-admin-bootstrap](wo1-admin-bootstrap/WORKORDER.md):** Create the `admin-bootstrap` directory and move infrastructure resources into it.
+- **[x] [wo2-user-workspace](wo2-user-workspace/WORKORDER.md):** Create the `user-workspace` directory and move workstation config and instance resources into it.
