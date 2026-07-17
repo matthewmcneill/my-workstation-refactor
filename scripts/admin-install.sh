@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+AUTO_APPROVE=""
+if [[ "$1" == "--auto-approve" ]]; then
+    AUTO_APPROVE="-auto-approve"
+fi
+
 echo "=== Admin Bootstrap Installation ==="
 
 # Check dependencies
@@ -36,4 +41,4 @@ echo "Validating Terraform configuration..."
 terraform validate
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
-terraform apply
+terraform apply $AUTO_APPROVE
