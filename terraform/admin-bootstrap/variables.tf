@@ -8,3 +8,8 @@ variable "region" {
   type        = string
   default     = "europe-west2"
 }
+
+variable "workstation_user" {
+  description = "The organisation user that will be granted access to the workstation."
+  type        = string
+}

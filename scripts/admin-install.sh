@@ -19,10 +19,12 @@ if [ ! -f "terraform.tfvars" ]; then
     read -p "Enter GCP Project ID: " project_id
     read -p "Enter Region (default: europe-west2): " region
     region=${region:-europe-west2}
+    read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
     
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
+workstation_user = "${workstation_user}"
 EOF
     echo "Saved configuration to terraform.tfvars"
 else

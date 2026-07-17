@@ -22,7 +22,6 @@ if [ ! -f "terraform.tfvars" ]; then
     read -p "Enter Region (default: europe-west2): " region
     region=${region:-europe-west2}
     read -p "Enter Workstation Cluster ID: " workstation_cluster_id
-    read -p "Enter your Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
     
     echo ""
     echo "Please select your Workstation Base Image configuration:"
@@ -80,7 +79,6 @@ if [ ! -f "terraform.tfvars" ]; then
 project_id = "${project_id}"
 region = "${region}"
 workstation_cluster_id = "${workstation_cluster_id}"
-workstation_user = "${workstation_user}"
 enable_build_trigger = ${enable_build_trigger}
 github_repository = "${github_repository}"
 EOF

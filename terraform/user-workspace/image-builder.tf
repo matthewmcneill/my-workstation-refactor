@@ -16,18 +16,7 @@ resource "google_artifact_registry_repository" "repository" {
   depends_on = [ google_project_service.service ]
 }
 
-#### Service Account for Cloud Build ####
 
-resource "google_service_account" "my_workstation_builder_sa" {
-  account_id   = "my-workstation-cloudbuild-sa"
-  display_name = "My Workstation Builder Service Account"
-}
-
-resource "google_project_iam_member" "my_workstation_builder_sa_builder_role" {
-  project = var.project_id
-  role    = "roles/cloudbuild.builds.builder"
-  member  = "serviceAccount:${google_service_account.my_workstation_builder_sa.email}"
-}
 
 #### Cloud Build Trigger ####
 
@@ -44,37 +33,14 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   }
 
   filename = "image/cloudbuild.yaml"
-  service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
+  service_account = "projects/${var.project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${var.project_id}.iam.gserviceaccount.com"
 
   substitutions = {
     _IMAGE_NAME = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation"
   }
-
-  depends_on = [
-    google_project_iam_member.my_workstation_builder_sa_builder_role,
-  ]
 }
 
-#### Cloud Scheduler ####
 
-resource "google_service_account" "scheduler" {
-  account_id   = "my-workstation-scheduler-sa"
-  display_name = "My Workstation Builder Service Account for Cloud Scheduler to invoke Cloud Build"
-}
-
-resource "google_project_iam_member" "scheduler_cloud_build_invoker" {
-  project = var.project_id
-  role    = "roles/cloudbuild.builds.editor"
-  member  = "serviceAccount:${google_service_account.scheduler.email}"
-}
-
-resource "google_service_account_iam_binding" "impersonate-build-sa" {
-    service_account_id = google_service_account.my_workstation_builder_sa.id
-    role               = "roles/iam.serviceAccountUser"
-    members = [
-        "serviceAccount:${google_service_account.scheduler.email}",
-    ]
-}
 
 resource "google_cloud_scheduler_job" "weekly_build" {
   count            = var.enable_build_trigger ? 1 : 0
@@ -93,11 +59,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
     }
 
     oauth_token {
-      service_account_email = google_service_account.scheduler.email
+      service_account_email = "my-workstation-scheduler-sa@${var.project_id}.iam.gserviceaccount.com"
     }
   }
-
-  depends_on = [
-    google_project_iam_member.scheduler_cloud_build_invoker,
-  ]
 }
