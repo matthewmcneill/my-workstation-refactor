@@ -20,21 +20,37 @@ if [ ! -f "terraform.tfvars" ]; then
     read -p "Enter your Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
     
     echo ""
-    echo "Do you want to enable a Cloud Build trigger to automatically build your custom Workstation image?"
-    echo "This is only needed if you are building a custom image from your own fork or repository."
-    read -p "Enable Cloud Build trigger? (y/N): " enable_build_trigger_input
-    if [[ "$enable_build_trigger_input" =~ ^[Yy]$ ]]; then
-        enable_build_trigger="true"
-        echo ""
-        echo "To set up the Cloud Build trigger, you need the Resource Name of the Cloud Build Repository connection."
-        echo "Format: projects/.../locations/.../connections/.../repositories/..."
-        echo "You can find this in the Cloud Console under Cloud Build -> Repositories, or by running:"
-        echo "  gcloud builds repositories list --connection=<your-connection> --region=<region>"
-        read -p "Enter GitHub Repository Connection Resource Name: " github_repository
-    else
-        enable_build_trigger="false"
-        github_repository=""
-    fi
+    echo "Please select your Workstation Base Image configuration:"
+    echo "  1) Google Pre-defined: Code OSS (Default)"
+    echo "  2) Google Pre-defined: IntelliJ IDEA"
+    echo "  3) Google Pre-defined: PyCharm"
+    echo "  4) Custom: Enable Cloud Build to build your own custom image"
+    read -p "Selection [1-4] (default: 1): " image_selection
+
+    enable_build_trigger="false"
+    github_repository=""
+    workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+
+    case "$image_selection" in
+        2)
+            workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/intellij-ultimate:latest"
+            ;;
+        3)
+            workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/pycharm-professional:latest"
+            ;;
+        4)
+            enable_build_trigger="true"
+            echo ""
+            echo "To set up the Cloud Build trigger, you need the Resource Name of the Cloud Build Repository connection."
+            echo "Format: projects/.../locations/.../connections/.../repositories/..."
+            echo "You can find this in the Cloud Console under Cloud Build -> Repositories, or by running:"
+            echo "  gcloud builds repositories list --connection=<your-connection> --region=<region>"
+            read -p "Enter GitHub Repository Connection Resource Name: " github_repository
+            ;;
+        *)
+            # Default to option 1
+            ;;
+    esac
     
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
@@ -44,6 +60,9 @@ workstation_user = "${workstation_user}"
 enable_build_trigger = ${enable_build_trigger}
 github_repository = "${github_repository}"
 EOF
+    if [ "$enable_build_trigger" = "false" ]; then
+        echo "workstation_image = \"${workstation_image}\"" >> terraform.tfvars
+    fi
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
