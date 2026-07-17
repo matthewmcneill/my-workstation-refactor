@@ -44,7 +44,11 @@ echo "Setting active gcloud project to ${project_id}..."
 gcloud config set project "${project_id}"
 
 echo "Enabling core GCP APIs required for Terraform..."
+<<<<<<< Updated upstream
 gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com --project="${project_id}"
+=======
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project="${project_id}"
+>>>>>>> Stashed changes
 
 state_bucket="${project_id}-tfstate"
 echo "Checking if Terraform state bucket gs://${state_bucket} exists..."
@@ -63,3 +67,11 @@ terraform validate
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
 terraform apply $AUTO_APPROVE
+<<<<<<< Updated upstream
+=======
+
+echo "=== IMPORTANT NEXT STEP ==="
+echo "To allow developers to build custom Workstation images, you must add your GitHub Personal Access Token to the newly created secret:"
+echo "Run: printf \"YOUR_PAT\" | gcloud secrets versions add github-pat-secret --data-file=-"
+
+>>>>>>> Stashed changes
