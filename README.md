@@ -13,6 +13,12 @@ There are a couple of manual steps required to get started:
 -   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `gcs.tfbackend`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
 -   [Connect your GitHub repository to Google Cloud Build](https://docs.cloud.google.com/build/docs/automating-builds/github/connect-repo-github?generation=2nd-gen) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
 
+## Deploying in Argolis Environments
+
+- Argolis compliance prohibits collaborators from holding `roles/owner`.
+- Because this Terraform provisions Service Accounts and assigns them IAM roles (like `roles/artifactregistry.reader`), the applying identity must have `setIamPolicy` permissions.
+- Therefore, the user or the CI/CD pipeline Service Account executing `terraform apply` MUST be granted `roles/resourcemanager.projectIamAdmin`.
+
 ## Usage
 
 1.  Navigate to the `workstation` directory:
