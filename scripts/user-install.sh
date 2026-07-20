@@ -9,7 +9,12 @@ fi
 echo "=== User Workspace Installation ==="
 
 # Check dependencies
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
+if ! command -v terraform >/dev/null 2>&1 || terraform --version 2>&1 | grep -q "install terraform"; then
+    echo "Terraform is missing or using the Cloud Shell wrapper. Installing Terraform..."
+    wget -qO - https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list > /dev/null
+    sudo apt-get update && sudo apt-get install terraform -y
+fi
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
 
 cd "$(dirname "$0")/../terraform/user-workspace"
