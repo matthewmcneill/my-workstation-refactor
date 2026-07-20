@@ -86,6 +86,7 @@ if [ "$CREATE_TFVARS" = "true" ]; then
             echo "3. Make sure the Admin has populated the 'github-pat-secret' in Google Secret Manager."
             echo "-------------------------"
             read -p "Enter GitHub App Installation ID: " github_app_installation_id
+            github_app_installation_id=${github_app_installation_id##*/}
             read -p "Enter GitHub Repository URL (e.g. https://github.com/my-org/my-repo.git): " github_repository_url
             ;;
         *)

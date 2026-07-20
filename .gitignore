@@ -36,3 +36,5 @@ terraform.rc
 
 # Ignore Firebase debug logs
 *-debug.log
+user-install-answers.txt
+terraform.tfvars.test1
