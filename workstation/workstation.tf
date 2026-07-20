@@ -4,7 +4,7 @@
 resource "google_compute_network" "workstation_vpc" {
   name                    = "workstation-vpc"
   auto_create_subnetworks = false
-  depends_on = [ google_project_service.service ]
+  depends_on              = [google_project_service.service]
 }
 
 resource "google_compute_subnetwork" "workstation_subnet" {
@@ -68,7 +68,7 @@ resource "google_service_account_iam_member" "my_workstation_sa_service_account_
 #### Cloud Workstation #####
 
 resource "google_workstations_workstation_cluster" "default" {
-  provider = google-beta
+  provider               = google-beta
   workstation_cluster_id = "my-workstation-cluster"
   network                = google_compute_network.workstation_vpc.id
   subnetwork             = google_compute_subnetwork.workstation_subnet.id
@@ -76,15 +76,15 @@ resource "google_workstations_workstation_cluster" "default" {
 }
 
 resource "google_workstations_workstation_config" "default" {
-  provider = google-beta
+  provider               = google-beta
   workstation_config_id  = "my-workstation-config"
   workstation_cluster_id = google_workstations_workstation_cluster.default.workstation_cluster_id
   location               = var.region
 
   host {
     gce_instance {
-      machine_type = var.machine_type
-      boot_disk_size_gb = 50
+      machine_type                = var.machine_type
+      boot_disk_size_gb           = 50
       disable_public_ip_addresses = true
       shielded_instance_config {
         enable_secure_boot          = true
@@ -109,23 +109,27 @@ resource "google_workstations_workstation_config" "default" {
 
   container {
     image = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation"
+    env {
+      name  = "PORT"
+      value = tostring(var.container_port)
+    }
   }
 }
 
 resource "google_workstations_workstation" "default" {
-  provider = google-beta
+  provider               = google-beta
   workstation_id         = "my-workstation"
-  display_name           = "My Workstation" 
+  display_name           = "My Workstation"
   workstation_config_id  = google_workstations_workstation_config.default.workstation_config_id
   workstation_cluster_id = google_workstations_workstation_cluster.default.workstation_cluster_id
   location               = var.region
 }
 
 resource "google_workstations_workstation_iam_member" "member" {
-  provider = google-beta
+  provider               = google-beta
   workstation_cluster_id = google_workstations_workstation.default.workstation_cluster_id
-  workstation_config_id = google_workstations_workstation.default.workstation_config_id
-  workstation_id = google_workstations_workstation.default.workstation_id
-  role = "roles/workstations.user"
-  member = "user:${var.workstation_user}"
+  workstation_config_id  = google_workstations_workstation.default.workstation_config_id
+  workstation_id         = google_workstations_workstation.default.workstation_id
+  role                   = "roles/workstations.user"
+  member                 = "user:${var.workstation_user}"
 }

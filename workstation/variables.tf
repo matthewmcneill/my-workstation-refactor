@@ -64,3 +64,9 @@ variable "workstation_disk_size" {
   type        = number
   default     = 100
 }
+
+variable "container_port" {
+  description = "The port exposed by the container."
+  type        = number
+  default     = 80
+}

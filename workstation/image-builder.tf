@@ -5,15 +5,15 @@ resource "google_artifact_registry_repository" "repository" {
   location      = var.region
   repository_id = var.artifact_registry_name
   format        = "DOCKER"
-  
+
   cleanup_policies {
     id     = "keep-minimum-versions"
     action = "KEEP"
     most_recent_versions {
-      keep_count            = 10
+      keep_count = 10
     }
   }
-  depends_on = [ google_project_service.service ]
+  depends_on = [google_project_service.service]
 }
 
 #### Service Account for Cloud Build ####
@@ -36,13 +36,13 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   location = var.region
 
   repository_event_config {
-      repository = var.github_repository
-      push {
-        branch = "${var.github_branch}"
-      }
+    repository = var.github_repository
+    push {
+      branch = var.github_branch
+    }
   }
 
-  filename = "image/cloudbuild.yaml"
+  filename        = "image/cloudbuild.yaml"
   service_account = "projects/${var.project_id}/serviceAccounts/${google_service_account.my_workstation_builder_sa.email}"
 
   substitutions = {
@@ -68,11 +68,11 @@ resource "google_project_iam_member" "scheduler_cloud_build_invoker" {
 }
 
 resource "google_service_account_iam_binding" "impersonate-build-sa" {
-    service_account_id = google_service_account.my_workstation_builder_sa.id
-    role               = "roles/iam.serviceAccountUser"
-    members = [
-        "serviceAccount:${google_service_account.scheduler.email}",
-    ]
+  service_account_id = google_service_account.my_workstation_builder_sa.id
+  role               = "roles/iam.serviceAccountUser"
+  members = [
+    "serviceAccount:${google_service_account.scheduler.email}",
+  ]
 }
 
 resource "google_cloud_scheduler_job" "weekly_build" {
@@ -86,7 +86,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
     http_method = "POST"
     uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger.trigger_id}:run"
     body        = base64encode("{\"source\": {\"branchName\": \"${var.github_branch}\"}}")
-    headers     = {
+    headers = {
       "Content-Type" = "application/json"
     }
 
