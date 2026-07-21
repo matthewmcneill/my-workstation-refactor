@@ -1,4 +1,4 @@
-# Principal Architect Memory Index
+# Principal Architect Memory Pager
 
 ## Active Projects
-- [admin-bootstrap-refactor](pr-admin-bootstrap-refactor/PROJECT.md)
+- [ ] **[pr-antigravity-workstation](pr-antigravity-workstation/PROJECT.md):** Re-architecting the workstation scripts into distinct admin, foundation, and workstation scopes.
