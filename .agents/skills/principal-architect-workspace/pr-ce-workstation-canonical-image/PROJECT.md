@@ -12,7 +12,7 @@ This package will contain everything an image author needs: the Docker image sou
 └── `README.md`
 
 ## Status
-- **Pending Human Approval**
+- **2026-07-21**: Human approved the Work Order decomposition. Initiating execution.
 
 ## Work Orders
 - **[ ] [wo1-extract-image-source](wo1-extract-image-source/WORKORDER.md):** Relocate the root `image/` directory (containing `Dockerfile` and `cloudbuild.yaml`) into `custom-images/ce-workstation/image/`.
