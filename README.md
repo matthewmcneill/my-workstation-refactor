@@ -1,69 +1,49 @@
 # My Workstation - built for CE by CE :)
 
-This Terraform configuration provisions a complete, Argolis compliant, Cloud Workstation environment with all the tools you'd typically need in CE in the base image. It includes:
+This repository contains a Terraform-based infrastructure-as-code solution for deploying Google Cloud Workstations with a focus on an "Image Factory" pattern. 
 
--   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It installs a wide range of [useful tools](image/Dockerfile) - **contributions welcome**!
--   All the terraform to deploy a fresh Cloud Workstation with a dedicated VPC and NAT Gateway, a persistent disk to store data and with a timeout to save costs.
+It splits the deployment lifecycle into two distinct phases to comply with enterprise security constraints and provide a smoother user experience:
 
-Note that it does not today provide any machinery for userspace configuration management, that is out of scope.
+1. **Admin Bootstrap Phase**: Provisions the shared foundation (VPC, NAT, Workstation Cluster, and Artifact Registry).
+2. **User Workspace Phase**: Provisions individual Cloud Workstations for developers, pulling pre-built base images directly from the centralized Artifact Registry.
 
-There are a couple of manual steps required to get started:
+## Quick Start
 
--   Make sure to create a `gcs.tfbackend` and `terraform.tfvars` for your own environment - the examples are for mine.
--   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `gcs.tfbackend`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
--   [Connect your GitHub repository to Google Cloud Build](https://docs.cloud.google.com/build/docs/automating-builds/github/connect-repo-github?generation=2nd-gen) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
+We provide automated bash scripts to simplify the deployment of both phases.
 
-## Usage
+### Phase 1: Admin Bootstrap
+If you are the project administrator setting up the foundation for your team:
+```bash
+./scripts/admin-install.sh
+```
 
-1.  Navigate to the `workstation` directory:
-    ```sh
-    cd workstation
-    ```
+### Phase 2: User Workspace
+If you are a developer looking to deploy your own Cloud Workstation:
+```bash
+./scripts/user-install.sh
+```
+This script will dynamically query the centralized Artifact Registry and present you with a list of available pre-built IDE images to choose from.
 
-2.  Initialize Terraform:
-    ```sh
-    terraform init -backend-config="gcs.tfbackend"
-    ```
+---
 
-3.  Create a `terraform.tfvars` file and provide values for the required variables. 
+## Documentation Directory
 
-4.  Apply the Terraform configuration:
-    ```sh
-    terraform apply -var-file="terraform.tfvars"
-    ```
+For deep-dives into the architecture, operational runbooks, and contribution guidelines, please refer to the `docs/` folder:
 
-**Important Note:** After initial deployment, be sure to manually trigger the Cloud Build to build the image, otherwise the workstation won't have an image to start.
+### `docs/architecture/`
+Contains Architectural Decision Records (ADRs) and structural design documentation.
+* *(Check `.agents/context_archives/` for historical ADRs generated during the project's development)*
 
-## Resources
+### `docs/runbooks/`
+Contains operational guides and testing plans.
+* `admin_bootstrap_test_plan.md` - Test plan for verifying the Admin Bootstrap phase.
 
-This configuration will create the following resources:
+### `docs/contributing/`
+Contains guidelines for developers contributing to this repository.
+* `upstream-submission-strategy.md` - Our methodology for chunking internal stacked Work Orders into upstream Feature PRs.
 
-### Image Builder
--   **Artifact Registry Repository:** A Docker repository to store the built images.
--   **Cloud Build Trigger:** A trigger that starts a build when changes are pushed to the repository.
--   **Cloud Scheduler Job:** A cron job that runs the Cloud Build trigger weekly.
--   **Service Accounts and IAM Bindings:** Necessary permissions for the services to interact with each other.
+## Image Factory Pattern
 
-### Cloud Workstation
--   **VPC, Subnet, Router, and NAT Gateway:** A dedicated network for the Cloud Workstation.
--   **Cloud Workstation Cluster:** The cluster to host the workstation.
--   **Cloud Workstation Config:** The configuration for the workstation instance.
--   **Cloud Workstation:** The actual workstation instance.
--   **IAM Binding:** Grants the specified user access to the Cloud Workstation.
--   **Service Account User IAM Binding:** Grants `workstation_user` the `roles/iam.serviceAccountUser` on the workstation's service account.
+The User Workspace Terraform acts strictly as an infrastructure consumer. It does not contain complex CI/CD triggers or require GitHub PATs. 
 
-## Inputs
-
-| Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
-| tf_sa | Service Account for Terraform - you must have Service Account Token Creator IAM role for your own account. | `string` | | yes |
-| tf_project | GCP project where Terraform state is stored | `string` | | yes |
-| project_id | The Google Cloud project ID. | `string` | | yes |
-| workstation_user | The organisation user that will be granted access to the workstation. | `string` | | yes |
-| region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
-| scheduler_region | The Google Cloud region to run Cloud Scheduler from. | `string` | `"europe-west2"` | no |
-| artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
-| github_repository | The URI of the linked GitHub repository in Google Cloud Build. | `string` | | yes |
-| machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |
-| idle_timeout | The idle timeout in seconds after which the workstation will automatically stop. | `number` | `21600` | no |
-| workstation_disk_size | The size of the persistent disk attached to the workstation. | `number` | `200` | no |
+If you wish to build custom Workstation images, you should configure standalone CI/CD pipelines (e.g., Cloud Build) that compile your `Dockerfile` and push the resulting container image directly to the Artifact Registry provisioned during the Admin Bootstrap phase.
