@@ -15,6 +15,6 @@ The new architecture assumes an "Image Factory" model:
 - **2026-07-21**: Human approved the Work Order decomposition. Initiating execution.
 
 ## Work Orders
-- **[ ] [wo1-shift-artifact-registry](wo1-shift-artifact-registry/WORKORDER.md):** Move `google_artifact_registry_repository` from `user-workspace` to `admin-bootstrap`.
+- **[x] [wo1-shift-artifact-registry](wo1-shift-artifact-registry/WORKORDER.md):** Move `google_artifact_registry_repository` from `user-workspace` to `admin-bootstrap`.
 - **[ ] [wo2-gut-cicd-logic](wo2-gut-cicd-logic/WORKORDER.md):** Delete `image-builder.tf`, remove github variables from `variables.tf`, and simplify `workstation.tf` in the `user-workspace` terraform.
 - **[ ] [wo3-dynamic-installer](wo3-dynamic-installer/WORKORDER.md):** Rewrite `user-install.sh` to remove GitHub prompts and replace them with a dynamic `gcloud artifacts docker images list` menu.
