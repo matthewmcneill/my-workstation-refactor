@@ -31,7 +31,7 @@ resource "google_workstations_workstation_config" "default" {
   idle_timeout = "${var.idle_timeout}s"
 
   container {
-    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${data.google_artifact_registry_repository.repository.repository_id}/my-workstation" : var.workstation_image
+    image = var.workstation_image
   }
 }
 
