@@ -74,3 +74,5 @@ RUN echo customising image... && \
 # Copy runtime config (extensions, shell scripts, etc)
 COPY scripts/*.sh /etc/workstation-startup.d/
 
+LABEL com.google.cloud.workstations.port="80"
+LABEL com.google.cloud.workstations.machine_type="e2-standard-4"
