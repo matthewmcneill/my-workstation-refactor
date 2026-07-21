@@ -1,7 +1,13 @@
 #### Grant Tenant User ability to manage Cloud Build/Scheduler/Secret Manager ####
-resource "google_project_iam_member" "tenant_cloudbuild_admin" {
+resource "google_project_iam_member" "tenant_cloudbuild_connection_admin" {
   project = var.project_id
   role    = "roles/cloudbuild.connectionAdmin"
+  member  = "user:${var.workstation_user}"
+}
+
+resource "google_project_iam_member" "tenant_cloudbuild_editor" {
+  project = var.project_id
+  role    = "roles/cloudbuild.builds.editor"
   member  = "user:${var.workstation_user}"
 }
 
