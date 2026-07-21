@@ -11,6 +11,9 @@ The new architecture assumes an "Image Factory" model:
 3. The `user-install.sh` script queries the Admin-provisioned Artifact Registry and presents the user with a dynamic list of available, pre-compiled images to choose from.
 4. (Out of scope for this project) Image authors will use separate repositories to define their CI/CD pipelines (or manual build scripts) that push compiled images to the Admin-provisioned Artifact Registry.
 
+## Status
+- **2026-07-21**: Human approved the Work Order decomposition. Initiating execution.
+
 ## Work Orders
 - **[ ] [wo1-shift-artifact-registry](wo1-shift-artifact-registry/WORKORDER.md):** Move `google_artifact_registry_repository` from `user-workspace` to `admin-bootstrap`.
 - **[ ] [wo2-gut-cicd-logic](wo2-gut-cicd-logic/WORKORDER.md):** Delete `image-builder.tf`, remove github variables from `variables.tf`, and simplify `workstation.tf` in the `user-workspace` terraform.

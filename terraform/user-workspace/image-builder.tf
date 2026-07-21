@@ -1,19 +1,9 @@
 
 #### Artifact Registry ####
 
-resource "google_artifact_registry_repository" "repository" {
+data "google_artifact_registry_repository" "repository" {
   location      = var.region
   repository_id = var.artifact_registry_name
-  format        = "DOCKER"
-  
-  cleanup_policies {
-    id     = "keep-minimum-versions"
-    action = "KEEP"
-    most_recent_versions {
-      keep_count            = 10
-    }
-  }
-  depends_on = [ google_project_service.service ]
 }
 
 
@@ -57,7 +47,7 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   service_account = "projects/${var.project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${var.project_id}.iam.gserviceaccount.com"
 
   substitutions = {
-    _IMAGE_NAME = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation"
+    _IMAGE_NAME = "${var.region}-docker.pkg.dev/${var.project_id}/${data.google_artifact_registry_repository.repository.repository_id}/my-workstation"
   }
 }
 
