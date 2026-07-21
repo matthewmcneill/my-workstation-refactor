@@ -11,8 +11,8 @@ Re-architect the `antigravity-workstation` repository to align with the principl
 
 ## Work Orders
 
-- [ ] **[wo1-admin-bootstrap](wo1-admin-bootstrap/WORKORDER.md):** Isolate the Admin Bootstrap to bare-minimum IAM and APIs. Remove VPC and Cluster from this scope.
+- [x] **[wo1-admin-bootstrap](wo1-admin-bootstrap/WORKORDER.md):** Isolate the Admin Bootstrap to bare-minimum IAM and APIs. Remove VPC and Cluster from this scope.
 - [x] **[wo2-user-foundation](wo2-user-foundation/WORKORDER.md):** Establish the User Foundation. Provision VPC, Subnets, Cloud Router, Cloud NAT, Workstations Cluster, and Artifact Registry.
 - [x] **[wo3-user-workspace](wo3-user-workspace/WORKORDER.md):** Define the individual Workstation provisioner (Workstation Config and Workstation Instance).
-- [ ] **[wo4-script-refactor](wo4-script-refactor/WORKORDER.md):** Update `admin-install.sh`, `user-install.sh` and create new scripts to orchestrate the new terraform modules.
-- [ ] **[wo5-documentation](wo5-documentation/WORKORDER.md):** Re-introduce the finalized architecture documentation from the previous exploration.
+- [x] **[wo4-script-refactor](wo4-script-refactor/WORKORDER.md):** Update `admin-install.sh`, `user-install.sh` and create new scripts to orchestrate the new terraform modules.
+- [x] **[wo5-documentation](wo5-documentation/WORKORDER.md):** Re-introduce the finalized architecture documentation from the previous exploration.

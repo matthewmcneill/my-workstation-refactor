@@ -1,10 +1,26 @@
 #!/bin/bash
 set -e
 
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Deploys the Admin Bootstrap phase (admin-level resources)."
+    echo ""
+    echo "Options:"
+    echo "  -h, --help           Show this help message"
+    echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo ""
+}
+
 AUTO_APPROVE=""
-if [[ "$1" == "--auto-approve" ]]; then
-    AUTO_APPROVE="-auto-approve"
-fi
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
+    esac
+    shift
+done
 
 echo "=== Admin Bootstrap Installation ==="
 
@@ -29,10 +45,8 @@ EOF
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
-    # Extract project_id from tfvars if it exists, to use in gcloud commands
     project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
     
-    # Check if workstation_user is missing
     if ! grep -q '^workstation_user' terraform.tfvars; then
         read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
         echo "workstation_user = \"${workstation_user}\"" >> terraform.tfvars
@@ -70,4 +84,3 @@ echo "1. Go to GitHub -> Settings -> Developer Settings -> Personal access token
 echo "2. Generate a new token with the 'repo' and 'read:user' scopes."
 echo "3. Run the following command, replacing <YOUR_PAT> with the generated token:"
 echo "   printf \"<YOUR_PAT>\" | gcloud secrets versions add github-pat-secret --data-file=- --project=\"${project_id}\""
-

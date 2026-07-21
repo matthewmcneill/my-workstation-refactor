@@ -1,0 +1,45 @@
+#!/bin/bash
+set -e
+
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Destroys the User Workstation phase infrastructure."
+    echo ""
+    echo "Options:"
+    echo "  -h, --help           Show this help message"
+    echo "  --auto-approve       Skip interactive approval"
+    echo ""
+}
+
+AUTO_APPROVE=""
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
+    esac
+    shift
+done
+
+echo "=== User Workstation Uninstallation ==="
+
+cd "$(dirname "$0")/../terraform/workstation"
+
+if [ ! -d ".terraform" ]; then
+    echo "Error: Terraform has not been initialized. Nothing to destroy."
+    exit 1
+fi
+
+if [ -f "terraform.tfvars" ]; then
+    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    state_bucket="${project_id}-workstation-tfstate"
+    echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
+    terraform init -backend-config="bucket=${state_bucket}"
+else
+    echo "Initializing Terraform (Local fallback)..."
+    terraform init
+fi
+
+echo "Destroying User Workstation Infrastructure..."
+terraform destroy $AUTO_APPROVE

@@ -1,10 +1,26 @@
 #!/bin/bash
 set -e
 
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Destroys the Admin Bootstrap phase infrastructure."
+    echo ""
+    echo "Options:"
+    echo "  -h, --help           Show this help message"
+    echo "  --auto-approve       Skip interactive approval"
+    echo ""
+}
+
 AUTO_APPROVE=""
-if [[ "$1" == "--auto-approve" ]]; then
-    AUTO_APPROVE="-auto-approve"
-fi
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
+    esac
+    shift
+done
 
 echo "=== Admin Bootstrap Uninstallation ==="
 
