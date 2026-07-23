@@ -234,7 +234,7 @@ terraform init -backend-config="bucket=${ws_state_bucket}"
 
 echo "Applying Terraform..."
 # shellcheck disable=SC2086
-terraform apply \$AUTO_APPROVE
+terraform apply $AUTO_APPROVE
 
 echo "=== Workstation Created ==="
 echo "Name: ${workstation_name}"
