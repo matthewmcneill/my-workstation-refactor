@@ -42,10 +42,13 @@ echo "=== CE Workstation Image — Build & CI/CD Setup ==="
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
 
 # Step 1: Parameter Gathering
-detected_project=$(gcloud config get-value project 2>/dev/null || echo "")
-if [ -n "${detected_project}" ]; then
-    read -rp "Enter GCP Project ID [${detected_project}]: " project_id
-    project_id="${project_id:-$detected_project}"
+def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+if [ -z "$def_project_id" ]; then
+    def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
+fi
+if [ -n "${def_project_id}" ]; then
+    read -rp "Enter GCP Project ID [${def_project_id}]: " project_id
+    project_id="${project_id:-$def_project_id}"
 else
     read -rp "Enter GCP Project ID: " project_id
 fi
@@ -55,12 +58,41 @@ if [ -z "${project_id}" ]; then
     exit 1
 fi
 
-detected_region=$(gcloud config get-value compute/region 2>/dev/null || echo "")
-detected_region="${detected_region:-europe-west2}"
-read -rp "Enter Region [${detected_region}]: " region
-region="${region:-$detected_region}"
+# Region detection: foundation tfvars → gcloud config → default
+def_region=""
+foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
+if [ -f "$foundation_tfvars" ]; then
+    def_region=$(grep '^region' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+fi
+if [ -z "$def_region" ]; then
+    def_region=$(gcloud config get-value compute/region 2>/dev/null | grep -v '(unset)' || echo "")
+fi
+def_region="${def_region:-europe-west2}"
+read -rp "Enter Region [${def_region}]: " region
+region="${region:-$def_region}"
 
-artifact_registry_name="workstation-images"
+# Re-sync foundation state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
+foundation_dir="$(dirname "$0")/../terraform/user-foundation"
+foundation_bucket="${project_id}-foundation-tfstate"
+if [ ! -d "$foundation_dir/.terraform" ]; then
+    if gcloud storage buckets describe "gs://${foundation_bucket}" >/dev/null 2>&1; then
+        echo "📦 Foundation state found in gs://${foundation_bucket} but local .terraform/ is missing."
+        read -rp "Re-sync foundation state from GCS? [Y/n]: " resync
+        if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
+            echo "Re-initializing foundation terraform..."
+            (cd "$foundation_dir" && terraform init -backend-config="bucket=${foundation_bucket}" -input=false >/dev/null 2>&1) \
+                && echo "✅ Foundation state re-synced." \
+                || echo "⚠️  Could not re-sync foundation state. Using convention defaults."
+        fi
+    fi
+fi
+
+# Auto-detect artifact registry name from foundation terraform output
+artifact_registry_name=""
+if [ -d "$foundation_dir/.terraform" ]; then
+    artifact_registry_name=$(cd "$foundation_dir" && terraform output -raw artifact_registry_name 2>/dev/null || echo "")
+fi
+artifact_registry_name="${artifact_registry_name:-my-workstation-image}"
 image_name="ce-workstation"
 
 current_user_email=$(gcloud config get-value account 2>/dev/null || echo "")
