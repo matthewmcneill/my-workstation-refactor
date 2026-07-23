@@ -1,4 +1,8 @@
 FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
+LABEL com.google.cloud.workstations.port="80"
+LABEL com.google.cloud.workstations.machine_type="e2-standard-4"
+LABEL com.google.cloud.workstations.idle_timeout="21600"
+LABEL com.google.cloud.workstations.disk_size="100"
 
 RUN echo customising image... && \
     # install gemini-cli

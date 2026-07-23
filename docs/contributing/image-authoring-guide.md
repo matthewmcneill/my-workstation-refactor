@@ -56,7 +56,7 @@ RUN apt-get update && apt-get install -y jq yq curl git
 
 ## Reference Implementation
 
-The default CE workstation image in [`image/Dockerfile`](../../image/Dockerfile) serves as a production-grade working example. It demonstrates:
+The default CE workstation image in [`custom-images/ce-workstation/image/Dockerfile`](../../custom-images/ce-workstation/image/Dockerfile) serves as a production-grade working example. It demonstrates:
 - Extending the Google base image (`code-oss:latest`).
 - Pre-installing developer tools (`gcloud`, `terraform`, `packer`, `k9s`, `glab`, `gh`, `aws`, `az`, `pulumi`, `uv`, `bun`, `ollama`).
 - Copying custom startup scripts into `/etc/workstation-startup.d/`.
