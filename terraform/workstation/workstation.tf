@@ -1,13 +1,13 @@
 resource "google_workstations_workstation_config" "default" {
-  provider = google-beta
+  provider               = google-beta
   workstation_config_id  = "my-workstation-config"
   workstation_cluster_id = var.workstation_cluster_id
   location               = var.region
 
   host {
     gce_instance {
-      machine_type = var.machine_type
-      boot_disk_size_gb = 50
+      machine_type                = var.machine_type
+      boot_disk_size_gb           = 50
       disable_public_ip_addresses = true
       shielded_instance_config {
         enable_secure_boot          = true
@@ -31,26 +31,26 @@ resource "google_workstations_workstation_config" "default" {
   idle_timeout = "${var.idle_timeout}s"
 
   container {
-    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repository.repository_id}/my-workstation" : var.workstation_image
+    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${var.artifact_registry_name}/my-workstation" : var.workstation_image
   }
 }
 
 resource "google_workstations_workstation" "default" {
-  provider = google-beta
+  provider               = google-beta
   workstation_id         = "my-workstation"
-  display_name           = "My Workstation" 
+  display_name           = "My Workstation"
   workstation_config_id  = google_workstations_workstation_config.default.workstation_config_id
   workstation_cluster_id = var.workstation_cluster_id
   location               = var.region
 }
 
 resource "google_workstations_workstation_iam_member" "member" {
-  provider = google-beta
+  provider               = google-beta
   project                = var.project_id
   location               = var.region
   workstation_cluster_id = google_workstations_workstation.default.workstation_cluster_id
-  workstation_config_id = google_workstations_workstation.default.workstation_config_id
-  workstation_id = google_workstations_workstation.default.workstation_id
-  role = "roles/workstations.user"
-  member = "user:${var.workstation_user}"
+  workstation_config_id  = google_workstations_workstation.default.workstation_config_id
+  workstation_id         = google_workstations_workstation.default.workstation_id
+  role                   = "roles/workstations.user"
+  member                 = "user:${var.workstation_user}"
 }

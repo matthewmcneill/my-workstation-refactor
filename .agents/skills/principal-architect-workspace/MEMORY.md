@@ -5,3 +5,4 @@
 
 ## Archived Projects
 - [admin-bootstrap-refactor](pr-admin-bootstrap-refactor/PROJECT.md) — superseded by workstation-v2
+- [pr-antigravity-workstation](pr-antigravity-workstation/PROJECT.md) — superseded by workstation-v2

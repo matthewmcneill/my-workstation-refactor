@@ -58,11 +58,11 @@ resource "google_project_iam_member" "scheduler_cloud_build_invoker" {
 }
 
 resource "google_service_account_iam_binding" "impersonate-build-sa" {
-    service_account_id = google_service_account.my_workstation_builder_sa.name
-    role               = "roles/iam.serviceAccountUser"
-    members = [
-        "serviceAccount:${google_service_account.scheduler.email}",
-    ]
+  service_account_id = google_service_account.my_workstation_builder_sa.name
+  role               = "roles/iam.serviceAccountUser"
+  members = [
+    "serviceAccount:${google_service_account.scheduler.email}",
+  ]
 }
 
 #### Secret Manager for GitHub PAT ####
@@ -75,7 +75,7 @@ resource "google_project_service_identity" "cloudbuild_sa" {
 
 resource "google_secret_manager_secret" "github_token_secret" {
   secret_id = "github-pat-secret"
-  
+
   replication {
     auto {}
   }

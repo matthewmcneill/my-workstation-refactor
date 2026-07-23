@@ -5,15 +5,15 @@ resource "google_artifact_registry_repository" "repository" {
   location      = var.region
   repository_id = var.artifact_registry_name
   format        = "DOCKER"
-  
+
   cleanup_policies {
     id     = "keep-minimum-versions"
     action = "KEEP"
     most_recent_versions {
-      keep_count            = 10
+      keep_count = 10
     }
   }
-  depends_on = [ google_project_service.service ]
+  depends_on = [google_project_service.service]
 }
 
 
@@ -47,13 +47,13 @@ resource "google_cloudbuild_trigger" "build_trigger" {
   location = var.region
 
   repository_event_config {
-      repository = google_cloudbuildv2_repository.my_repository[0].id
-      push {
-        branch = "^${var.github_branch}$"
-      }
+    repository = google_cloudbuildv2_repository.my_repository[0].id
+    push {
+      branch = "^${var.github_branch}$"
+    }
   }
 
-  filename = "image/cloudbuild.yaml"
+  filename        = "image/cloudbuild.yaml"
   service_account = "projects/${var.project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${var.project_id}.iam.gserviceaccount.com"
 
   substitutions = {
@@ -75,7 +75,7 @@ resource "google_cloud_scheduler_job" "weekly_build" {
     http_method = "POST"
     uri         = "https://cloudbuild.googleapis.com/v1/projects/${var.project_id}/locations/${var.region}/triggers/${google_cloudbuild_trigger.build_trigger[0].trigger_id}:run"
     body        = base64encode("{\"source\": {\"branchName\": \"${var.github_branch}\"}}")
-    headers     = {
+    headers = {
       "Content-Type" = "application/json"
     }
 
