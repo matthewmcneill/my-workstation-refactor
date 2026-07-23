@@ -32,6 +32,12 @@ variable "workstation_name" {
   type        = string
 }
 
+variable "workstation_display_name" {
+  description = "The human-readable display name of the workstation."
+  type        = string
+  default     = "My Workstation"
+}
+
 variable "machine_type" {
   description = "The machine type for the Cloud Workstation."
   type        = string

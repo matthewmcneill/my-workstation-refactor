@@ -44,9 +44,19 @@ command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud is required."; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
 
-read -p "Enter workstation name: " workstation_name
-if [[ ! "${workstation_name}" =~ ^[a-zA-Z0-9-]+$ ]] || [ "${#workstation_name}" -gt 20 ] || [ -z "${workstation_name}" ]; then
-    echo "Error: Workstation name must be alphanumeric with hyphens only, and max 20 characters."
+read -p "Enter workstation display name (e.g. My Code OSS): " display_name
+if [ -z "${display_name}" ]; then
+    echo "Error: Display name is required."
+    exit 1
+fi
+
+# Derive workstation ID: lowercase, spaces/underscores to hyphens, strip invalid chars, truncate
+derived_id=$(echo "$display_name" | tr '[:upper:]' '[:lower:]' | tr ' _' '-' | sed 's/[^a-z0-9-]//g' | sed 's/--*/-/g' | sed 's/^-//;s/-$//' | cut -c1-20)
+read -p "Enter workstation ID [${derived_id}]: " workstation_name
+workstation_name=${workstation_name:-$derived_id}
+
+if [[ ! "${workstation_name}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || [ "${#workstation_name}" -gt 20 ] || [ -z "${workstation_name}" ]; then
+    echo "Error: Workstation ID must be lowercase alphanumeric with hyphens, max 20 characters."
     exit 1
 fi
 
@@ -188,16 +198,17 @@ cd "${ws_dir}"
 cat <<EOF > main.tf
 module "workstation" {
   source = "../../workstation"
-  project_id               = var.project_id
-  region                   = var.region
-  workstation_name         = var.workstation_name
-  workstation_user         = var.workstation_user
-  workstation_image        = var.workstation_image
-  machine_type             = var.machine_type
-  idle_timeout             = var.idle_timeout
-  workstation_disk_size    = var.workstation_disk_size
-  workstation_cluster_name = var.workstation_cluster_name
-  artifact_registry_name   = var.artifact_registry_name
+  project_id                = var.project_id
+  region                    = var.region
+  workstation_name          = var.workstation_name
+  workstation_display_name  = var.workstation_display_name
+  workstation_user          = var.workstation_user
+  workstation_image         = var.workstation_image
+  machine_type              = var.machine_type
+  idle_timeout              = var.idle_timeout
+  workstation_disk_size     = var.workstation_disk_size
+  workstation_cluster_name  = var.workstation_cluster_name
+  artifact_registry_name    = var.artifact_registry_name
 }
 EOF
 
@@ -205,6 +216,7 @@ cat <<EOF > variables.tf
 variable "project_id" { type = string }
 variable "region" { type = string }
 variable "workstation_name" { type = string }
+variable "workstation_display_name" { type = string }
 variable "workstation_user" { type = string }
 variable "workstation_image" { type = string }
 variable "machine_type" { type = string }
@@ -251,16 +263,17 @@ terraform {
 EOF
 
 cat <<EOF > terraform.tfvars
-project_id               = "${project_id}"
-region                   = "${region}"
-workstation_name         = "${workstation_name}"
-workstation_user         = "${workstation_user}"
-workstation_image        = "${selected_image}"
-machine_type             = "${machine_type}"
-idle_timeout             = ${idle_timeout}
-workstation_disk_size    = ${disk_size}
-workstation_cluster_name = "${cluster_name}"
-artifact_registry_name   = "${artifact_registry_name}"
+project_id                = "${project_id}"
+region                    = "${region}"
+workstation_name          = "${workstation_name}"
+workstation_display_name  = "${display_name}"
+workstation_user          = "${workstation_user}"
+workstation_image         = "${selected_image}"
+machine_type              = "${machine_type}"
+idle_timeout              = ${idle_timeout}
+workstation_disk_size     = ${disk_size}
+workstation_cluster_name  = "${cluster_name}"
+artifact_registry_name    = "${artifact_registry_name}"
 EOF
 
 echo "Initializing Terraform..."
