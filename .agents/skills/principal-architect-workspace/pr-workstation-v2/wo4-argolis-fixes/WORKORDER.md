@@ -21,25 +21,25 @@ Fix the two Argolis compliance blockers and one high-priority warning identified
 ## Line-Item Instructions
 
 ### BLOCKER 1: Fix GitHub PAT Instructions
-- [ ] In `scripts/admin-install.sh`, find the section that instructs users to create a GitHub PAT.
-- [ ] Update the instructions to explicitly state:
+- [x] In `scripts/admin-install.sh`, find the section that instructs users to create a GitHub PAT.
+- [x] Update the instructions to explicitly state:
   - Use a **fine-grained Personal Access Token**, NOT a classic token.
   - Set expiration to **maximum 30 days**.
   - Required permissions: `Contents: Read-only` and `Metadata: Read-only` on the specific repository.
   - Add a note: *"⚠️ Argolis Policy: PATs must be fine-grained with max 30-day expiry. You will need to rotate this token before it expires."*
 
 ### BLOCKER 2: Remove Hardcoded Project References
-- [ ] Search ALL scripts for hardcoded references to personal projects:
+- [x] Search ALL scripts for hardcoded references to personal projects:
   ```bash
   grep -rn "mattmcneill-collab-agy\|mattmcneill" scripts/
   ```
-- [ ] Remove or replace every occurrence:
+- [x] Remove or replace every occurrence:
   - If it's an image reference, replace with a placeholder comment indicating the user should select from their Artifact Registry.
   - If it's a project reference, replace with the dynamic `${project_id}` variable.
-- [ ] Verify no hardcoded personal references remain: `grep -rn "mattmcneill" scripts/` should return zero results.
+- [x] Verify no hardcoded personal references remain: `grep -rn "mattmcneill" scripts/` should return zero results.
 
 ### WARNING: Add Email Domain Validation
-- [ ] Create a reusable bash function (in a shared location or inline in each relevant script) for Argolis identity validation:
+- [x] Create a reusable bash function (in a shared location or inline in each relevant script) for Argolis identity validation:
   ```bash
   validate_argolis_email() {
     local email="$1"
@@ -50,8 +50,8 @@ Fix the two Argolis compliance blockers and one high-priority warning identified
     fi
   }
   ```
-- [ ] Add this validation wherever `workstation_user` email is collected (in `user-create-workstation.sh` from WO3, and any other script that prompts for user email).
-- [ ] Validate using `bash -n` on all modified scripts.
+- [x] Add this validation wherever `workstation_user` email is collected (in `user-create-workstation.sh` from WO3, and any other script that prompts for user email).
+- [x] Validate using `bash -n` on all modified scripts.
 
 ## Verification Requirement
 - `bash -n scripts/*.sh` must pass for all scripts.
@@ -59,3 +59,9 @@ Fix the two Argolis compliance blockers and one high-priority warning identified
 - The PAT instructions must explicitly mention "fine-grained" and "30-day".
 
 **CRITICAL:** Before distilling or committing, you MUST ask the user if they are happy. Only *after* approval should you invoke the `@distillery` skill to package the state and drop control.
+
+## Status Update
+- **Status:** Completed & Approved
+- **Completed At:** 2026-07-23T10:56:10+01:00
+- **Summary:** Fixed PAT instructions, removed hardcoded personal project image references, and implemented Argolis email validation across all script files. Validated using `bash -n` and `grep`. Distilled artifact hierarchy saved to `.agents/skills/principal-architect-workspace/pr-workstation-v2/wo4-argolis-fixes/`.
+
