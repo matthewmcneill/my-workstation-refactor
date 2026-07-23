@@ -94,3 +94,9 @@ Implement the multi-workstation `active-workstations/` pattern. Create `user-cre
 - Do NOT run the scripts — they would deploy real infrastructure.
 
 **CRITICAL:** Before distilling or committing, you MUST ask the user if they are happy. Only *after* approval should you invoke the `@distillery` skill to package the state and drop control.
+
+## Status Update (2026-07-23)
+- Work Order 3 completed successfully.
+- `user-create-workstation.sh` and `user-destroy-workstation.sh` created and verified.
+- Active workstations `.gitignore` and `README.md` added.
+- Implementation approved by Principal Architect / User.
