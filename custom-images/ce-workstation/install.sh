@@ -120,12 +120,14 @@ if ! gcloud iam service-accounts describe "${cb_sa}" --project="${project_id}" &
 fi
 echo "  ✅ Cloud Build service account verified."
 
-pat_version=$(gcloud secrets versions list github-pat-secret --project="${project_id}" --limit=1 --format="value(name)" 2>/dev/null || echo "")
-if [ -z "${pat_version}" ]; then
-    echo "❌ No GitHub PAT configured. Run the command shown at the end of admin-install.sh to add your token."
-    exit 1
+if [ "$SKIP_CICD" = false ]; then
+    pat_version=$(gcloud secrets versions list github-pat-secret --project="${project_id}" --limit=1 --format="value(name)" 2>/dev/null || echo "")
+    if [ -z "${pat_version}" ]; then
+        echo "❌ No GitHub PAT configured. Run the command shown at the end of admin-install.sh to add your token."
+        exit 1
+    fi
+    echo "  ✅ GitHub PAT secret verified."
 fi
-echo "  ✅ GitHub PAT secret verified."
 
 if [ "$AUTO_APPROVE" = false ]; then
     read -rp "Proceed with image build and configuration? [y/N]: " confirm
