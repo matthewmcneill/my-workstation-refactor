@@ -1,6 +1,7 @@
-FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
 FROM ghcr.io/astral-sh/uv:latest AS uv-source
 FROM oven/bun:latest AS bun-source
+
+FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
 
 RUN echo customising image... && \
     # install gemini-cli
