@@ -15,9 +15,10 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 3. **Phase 3 — Workstation Provisioning (`terraform/workstation` & `terraform/active-workstations/<name>/`)**
    * **Persona:** Tenant User
    * Uses a generic module (`terraform/workstation`) to spin up isolated, self-contained workstation instances into `terraform/active-workstations/<name>/`. Automatically discovers Phase 1 & 2 infrastructure and extracts Docker `LABEL` metadata for machine size, port, timeout, and disk settings.
-4. **Phase 4 — Image Authoring (`custom-images/<name>/` or `image/`)**
-   * **Persona:** Developer / Image Author
-   * Out-of-band container image packaging built via GitHub Actions or Cloud Build. Pushes custom images to Artifact Registry, annotated with Docker `LABEL` taxonomy for automatic hardware discovery.
+4. Phase 4 — Image Authoring (`custom-images/<name>/`)
+    * **Persona:** Developer / Image Author
+    * Out-of-band container image packaging built via GitHub Actions or Cloud Build. Pushes custom images to Artifact Registry, annotated with Docker `LABEL` taxonomy for automatic hardware discovery.
+    * Note: `custom-images/ce-workstation/` is the canonical reference implementation.
 
 ---
 
@@ -32,6 +33,7 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │   ├── user-foundation-uninstall.sh  # Destroys Phase 2 User Foundation
 │   ├── user-create-workstation.sh    # Creates Phase 3 Workstation instance
 │   ├── user-destroy-workstation.sh   # Destroys Phase 3 Workstation instance
+│   ├── install-ce-workstation-cicd.sh  # Builds CE image & sets up CI/CD automation
 │   └── nuke-all.sh                   # Complete teardown helper script
 ├── terraform/
 │   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts, Secrets)
@@ -45,6 +47,10 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │   │   └── adr_iam_role_rationale.md            # IAM role justification & security review
 │   └── contributing/
 │       └── image-authoring-guide.md  # Custom image authoring & Docker LABEL taxonomy guide
+├── custom-images/                    # Phase 4: Custom workstation image definitions
+│   └── ce-workstation/              # Canonical CE developer image (reference implementation)
+│       ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
+│       └── README.md               # Image documentation
 └── image/                            # Reference CE workstation Docker image definition
 ```
 
