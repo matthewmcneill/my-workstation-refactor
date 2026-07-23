@@ -1,0 +1,225 @@
+#!/bin/bash
+set -euo pipefail
+
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Builds the CE Workstation custom image and optionally sets up"
+    echo "automated CI/CD (Cloud Build trigger + weekly scheduler)."
+    echo ""
+    echo "Options:"
+    echo "  -h, --help           Show this help message"
+    echo "  --skip-cicd          Build image only, skip CI/CD automation setup"
+    echo "  --auto-approve       Skip interactive confirmation prompts"
+    echo ""
+}
+
+SKIP_CICD=false
+AUTO_APPROVE=false
+
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        --skip-cicd) SKIP_CICD=true ;;
+        --auto-approve) AUTO_APPROVE=true ;;
+        *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
+    esac
+    shift
+done
+
+validate_argolis_email() {
+    local email="$1"
+    if [[ ! "$email" =~ @gcp\.altostrat\.com$ ]] && [[ ! "$email" =~ @googlecloud\.corp-partner\.google\.com$ ]]; then
+        echo "❌ Error: '$email' is not a valid Argolis identity."
+        echo "   Allowed domains: @gcp.altostrat.com, @googlecloud.corp-partner.google.com"
+        exit 1
+    fi
+}
+
+echo "=== CE Workstation Image — Build & CI/CD Setup ==="
+
+# Dependency check
+command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+
+# Step 1: Parameter Gathering
+detected_project=$(gcloud config get-value project 2>/dev/null || echo "")
+if [ -n "${detected_project}" ]; then
+    read -rp "Enter GCP Project ID [${detected_project}]: " project_id
+    project_id="${project_id:-$detected_project}"
+else
+    read -rp "Enter GCP Project ID: " project_id
+fi
+
+if [ -z "${project_id}" ]; then
+    echo "❌ Error: Project ID is required."
+    exit 1
+fi
+
+detected_region=$(gcloud config get-value compute/region 2>/dev/null || echo "")
+detected_region="${detected_region:-europe-west2}"
+read -rp "Enter Region [${detected_region}]: " region
+region="${region:-$detected_region}"
+
+artifact_registry_name="workstation-images"
+image_name="ce-workstation"
+
+current_user_email=$(gcloud config get-value account 2>/dev/null || echo "")
+if [ -z "${current_user_email}" ]; then
+    echo "❌ Error: Could not determine active gcloud account identity."
+    exit 1
+fi
+validate_argolis_email "${current_user_email}"
+
+# Step 2: Verify Prerequisites
+echo "Verifying prerequisites..."
+
+if ! gcloud artifacts repositories describe "${artifact_registry_name}" --project="${project_id}" --location="${region}" &>/dev/null; then
+    echo "❌ Artifact Registry repository '${artifact_registry_name}' does not exist in project '${project_id}' at location '${region}'."
+    echo "   Please ensure Phase 2 (user-foundation) has been executed."
+    exit 1
+fi
+echo "  ✅ Artifact Registry repository '${artifact_registry_name}' verified."
+
+cb_sa="my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com"
+if ! gcloud iam service-accounts describe "${cb_sa}" --project="${project_id}" &>/dev/null; then
+    echo "❌ Cloud Build Service Account '${cb_sa}' does not exist in project '${project_id}'."
+    echo "   Please ensure Phase 1 (admin-bootstrap) has been executed."
+    exit 1
+fi
+echo "  ✅ Cloud Build service account verified."
+
+pat_version=$(gcloud secrets versions list github-pat-secret --project="${project_id}" --limit=1 --format="value(name)" 2>/dev/null || echo "")
+if [ -z "${pat_version}" ]; then
+    echo "❌ No GitHub PAT configured. Run the command shown at the end of admin-install.sh to add your token."
+    exit 1
+fi
+echo "  ✅ GitHub PAT secret verified."
+
+if [ "$AUTO_APPROVE" = false ]; then
+    read -rp "Proceed with image build and configuration? [y/N]: " confirm
+    if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
+        echo "Aborted."
+        exit 0
+    fi
+fi
+
+# Step 3: Build & Push Image
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
+
+echo "Building CE Workstation image..."
+gcloud builds submit "${REPO_ROOT}" \
+  --config="custom-images/ce-workstation/image/cloudbuild.yaml" \
+  --substitutions="_IMAGE_NAME=${IMAGE_URI}" \
+  --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+  --project="${project_id}" \
+  --region="${region}"
+
+echo "Verifying image in Artifact Registry..."
+gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
+  --filter="package~ce-workstation" \
+  --project="${project_id}" \
+  --format="table(package,version,createTime)" \
+  --limit=3
+
+echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
+
+# Step 4: CI/CD Setup (skip if --skip-cicd)
+if [ "$SKIP_CICD" = false ]; then
+    echo ""
+    echo "--- Setting up CI/CD automation ---"
+
+    read -rp "Enter GitHub App Installation ID: " github_app_installation_id
+    if [ -z "${github_app_installation_id}" ]; then
+        echo "❌ Error: GitHub App Installation ID is required for CI/CD setup."
+        exit 1
+    fi
+
+    detected_repo_url=$(git remote get-url origin 2>/dev/null || echo "")
+    if [ -n "${detected_repo_url}" ]; then
+        read -rp "Enter GitHub Repository URL [${detected_repo_url}]: " github_repository_url
+        github_repository_url="${github_repository_url:-$detected_repo_url}"
+    else
+        read -rp "Enter GitHub Repository URL: " github_repository_url
+    fi
+
+    if [ -z "${github_repository_url}" ]; then
+        echo "❌ Error: GitHub Repository URL is required for CI/CD setup."
+        exit 1
+    fi
+
+    read -rp "Enter branch to trigger builds on [main]: " github_branch
+    github_branch="${github_branch:-main}"
+
+    CONNECTION_NAME="ce-workstation-github-conn"
+    if gcloud builds connections describe "${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
+        echo "GitHub connection '${CONNECTION_NAME}' already exists, skipping."
+    else
+        echo "Creating GitHub connection..."
+        gcloud builds connections create github "${CONNECTION_NAME}" \
+          --region="${region}" \
+          --app-installation-id="${github_app_installation_id}" \
+          --pat-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
+          --project="${project_id}"
+    fi
+
+    REPO_LINK_NAME="ce-workstation-repo"
+    if gcloud builds repositories describe "${REPO_LINK_NAME}" --connection="${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
+        echo "Repository link '${REPO_LINK_NAME}' already exists, skipping."
+    else
+        echo "Linking GitHub repository..."
+        gcloud builds repositories create "${REPO_LINK_NAME}" \
+          --connection="${CONNECTION_NAME}" \
+          --region="${region}" \
+          --remote-uri="${github_repository_url}" \
+          --project="${project_id}"
+    fi
+
+    TRIGGER_NAME="ce-workstation-build"
+    if gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
+        echo "Build trigger '${TRIGGER_NAME}' already exists, skipping."
+    else
+        echo "Creating Cloud Build trigger..."
+        gcloud builds triggers create github "${TRIGGER_NAME}" \
+          --region="${region}" \
+          --repository="projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME}" \
+          --branch-pattern="^${github_branch}$" \
+          --build-config="custom-images/ce-workstation/image/cloudbuild.yaml" \
+          --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+          --substitutions="_IMAGE_NAME=${IMAGE_URI}" \
+          --project="${project_id}"
+    fi
+
+    SCHEDULER_NAME="ce-workstation-weekly-build"
+
+    TRIGGER_ID=$(gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" --format="value(id)")
+
+    if gcloud scheduler jobs describe "${SCHEDULER_NAME}" --location="${region}" --project="${project_id}" &>/dev/null; then
+        echo "Scheduler job '${SCHEDULER_NAME}' already exists, skipping."
+    else
+        echo "Creating weekly build scheduler..."
+        gcloud scheduler jobs create http "${SCHEDULER_NAME}" \
+          --schedule="0 0 * * 0" \
+          --time-zone="Etc/UTC" \
+          --uri="https://cloudbuild.googleapis.com/v1/projects/${project_id}/locations/${region}/triggers/${TRIGGER_ID}:run" \
+          --http-method="POST" \
+          --message-body="{\"source\":{\"branchName\":\"${github_branch}\"}}" \
+          --oauth-service-account-email="my-workstation-scheduler-sa@${project_id}.iam.gserviceaccount.com" \
+          --location="${region}" \
+          --project="${project_id}"
+    fi
+fi
+
+# Step 5: Summary
+echo ""
+echo "=== Setup Complete ==="
+echo "✅ Image: ${IMAGE_URI}:latest"
+
+if [ "$SKIP_CICD" = false ]; then
+    echo "✅ Build trigger: ${TRIGGER_NAME} (triggers on push to ${github_branch})"
+    echo "✅ Weekly rebuild: ${SCHEDULER_NAME} (Sundays at midnight UTC)"
+fi
+
+echo ""
+echo "Next step: Run ./scripts/user-create-workstation.sh to create a workstation using this image."
