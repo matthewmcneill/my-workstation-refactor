@@ -14,7 +14,6 @@ show_help() {
     echo "  --dry-run                Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <PROJECT_ID>   GCP Project ID (default: auto-detect)"
     echo "  --region <REGION>        GCP Region (default: auto-detect or europe-west2)"
-    echo "  --github-app-id <ID>     GitHub App Installation ID (required for CI/CD setup)"
     echo "  --github-repo <URL>      GitHub Repository URL (default: auto-detect from git origin)"
     echo "  --github-branch <BRANCH> Branch to trigger builds on (default: main)"
     echo ""
@@ -25,8 +24,8 @@ show_help() {
     echo "  # Image build only (headless)"
     echo "  $0 --skip-cicd --project my-project --region europe-west2 --auto-approve"
     echo ""
-    echo "  # Full CI/CD setup (headless)"
-    echo "  $0 --project my-project --region europe-west2 --github-app-id 12345678 --github-repo https://github.com/my-org/my-repo --github-branch main --auto-approve"
+    echo "  # Full CI/CD setup (headless — run user-configure-github-cicd.sh first)"
+    echo "  $0 --project my-project --region europe-west2 --github-repo https://github.com/my-org/my-repo --github-branch main --auto-approve"
     echo ""
 }
 
@@ -35,7 +34,6 @@ AUTO_APPROVE=false
 DRY_RUN=false
 OPT_PROJECT=""
 OPT_REGION=""
-OPT_GITHUB_APP_ID=""
 OPT_GITHUB_REPO=""
 OPT_GITHUB_BRANCH=""
 
@@ -47,7 +45,7 @@ while [[ "$#" -gt 0 ]]; do
         --dry-run) DRY_RUN=true ;;
         --project) OPT_PROJECT="$2"; shift ;;
         --region) OPT_REGION="$2"; shift ;;
-        --github-app-id) OPT_GITHUB_APP_ID="$2"; shift ;;
+
         --github-repo) OPT_GITHUB_REPO="$2"; shift ;;
         --github-branch) OPT_GITHUB_BRANCH="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
@@ -165,12 +163,14 @@ fi
 echo "  ✅ Cloud Build service account verified."
 
 if [ "$SKIP_CICD" = false ]; then
-    pat_version=$(gcloud secrets versions list github-pat-secret --project="${project_id}" --limit=1 --format="value(name)" 2>/dev/null || echo "")
-    if [ -z "${pat_version}" ]; then
-        echo "❌ No GitHub PAT configured. Run the command shown at the end of admin-install.sh to add your token."
+    # Verify GitHub CI/CD prerequisites (PAT + connection) from central setup
+    CONNECTION_NAME="workstation-github-conn"
+    if ! gcloud builds connections describe "${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
+        echo "❌ GitHub CI/CD not configured. Run the setup script first:"
+        echo "   ./scripts/user-configure-github-cicd.sh"
         exit 1
     fi
-    echo "  ✅ GitHub PAT secret verified."
+    echo "  ✅ GitHub CI/CD connection verified."
 fi
 
 if [ "$AUTO_APPROVE" = false ]; then
@@ -216,19 +216,9 @@ echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
 if [ "$SKIP_CICD" = false ]; then
     echo ""
     echo "--- Setting up CI/CD automation ---"
+    echo "Using GitHub connection: ${CONNECTION_NAME}"
 
-    if [ -n "$OPT_GITHUB_APP_ID" ]; then
-        github_app_installation_id="$OPT_GITHUB_APP_ID"
-    elif [ "$AUTO_APPROVE" = true ]; then
-        github_app_installation_id=""
-    else
-        read -rp "Enter GitHub App Installation ID: " github_app_installation_id
-    fi
-    if [ -z "${github_app_installation_id}" ]; then
-        echo "❌ Error: GitHub App Installation ID is required for CI/CD setup."
-        exit 1
-    fi
-
+    # GitHub repo URL
     detected_repo_url=$(git remote get-url origin 2>/dev/null || echo "")
     if [ -n "$OPT_GITHUB_REPO" ]; then
         github_repository_url="$OPT_GITHUB_REPO"
@@ -242,12 +232,12 @@ if [ "$SKIP_CICD" = false ]; then
             read -rp "Enter GitHub Repository URL: " github_repository_url
         fi
     fi
-
     if [ -z "${github_repository_url}" ]; then
         echo "❌ Error: GitHub Repository URL is required for CI/CD setup."
         exit 1
     fi
 
+    # Branch
     if [ -n "$OPT_GITHUB_BRANCH" ]; then
         github_branch="$OPT_GITHUB_BRANCH"
     elif [ "$AUTO_APPROVE" = true ]; then
@@ -257,28 +247,13 @@ if [ "$SKIP_CICD" = false ]; then
         github_branch="${github_branch:-main}"
     fi
 
-    CONNECTION_NAME="ce-workstation-github-conn"
-    if gcloud builds connections describe "${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
-        echo "GitHub connection '${CONNECTION_NAME}' already exists, skipping."
-    else
-        if [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would run: gcloud builds connections create github ${CONNECTION_NAME} --region=${region} --app-installation-id=${github_app_installation_id} --pat-secret-version=projects/${project_id}/secrets/github-pat-secret/versions/latest --project=${project_id}"
-        else
-            echo "Creating GitHub connection..."
-            gcloud builds connections create github "${CONNECTION_NAME}" \
-              --region="${region}" \
-              --app-installation-id="${github_app_installation_id}" \
-              --pat-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
-              --project="${project_id}"
-        fi
-    fi
-
+    # Repo link (per-image, idempotent)
     REPO_LINK_NAME="ce-workstation-repo"
     if gcloud builds repositories describe "${REPO_LINK_NAME}" --connection="${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
         echo "Repository link '${REPO_LINK_NAME}' already exists, skipping."
     else
         if [ "$DRY_RUN" = true ]; then
-            echo "[DRY-RUN] Would run: gcloud builds repositories create ${REPO_LINK_NAME} --connection=${CONNECTION_NAME} --region=${region} --remote-uri=${github_repository_url} --project=${project_id}"
+            echo "[DRY-RUN] Would link repository: ${REPO_LINK_NAME} → ${github_repository_url}"
         else
             echo "Linking GitHub repository..."
             gcloud builds repositories create "${REPO_LINK_NAME}" \
