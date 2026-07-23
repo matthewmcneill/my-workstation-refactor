@@ -1,4 +1,7 @@
 # Principal Architect Memory Index
 
 ## Active Projects
-- [admin-bootstrap-refactor](pr-admin-bootstrap-refactor/PROJECT.md)
+- [workstation-v2](pr-workstation-v2/PROJECT.md)
+
+## Archived Projects
+- [admin-bootstrap-refactor](pr-admin-bootstrap-refactor/PROJECT.md) — superseded by workstation-v2
