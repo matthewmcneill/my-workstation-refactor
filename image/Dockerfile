@@ -1,4 +1,6 @@
 FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
+FROM ghcr.io/astral-sh/uv:latest AS uv-source
+FROM oven/bun:latest AS bun-source
 
 RUN echo customising image... && \
     # install gemini-cli
@@ -64,13 +66,14 @@ RUN echo customising image... && \
         && \
     # install ollama (must come after ztsd installation)
     curl -fsSL https://ollama.com/install.sh | sh && \
-    # install uv (--break-system-packages required as there is no debian package for uv yet)
-    pip install --break-system-packages uv && \
     # install kustomize
     curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh"  | bash && \
-    mv kustomize /usr/local/bin/ && \
-    # Install bun
-    wget https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip -O bun.zip && unzip bun.zip bun-linux-x64/bun && mv bun-linux-x64/bun /usr/local/bin/ && chmod +x /usr/local/bin/bun && rm bun.zip && rmdir bun-linux-x64
+    mv kustomize /usr/local/bin/
+
+COPY --from=uv-source /uv /usr/local/bin/uv
+COPY --from=uv-source /uvx /usr/local/bin/uvx
+COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
 # Copy runtime config (extensions, shell scripts, etc)
 COPY scripts/*.sh /etc/workstation-startup.d/
