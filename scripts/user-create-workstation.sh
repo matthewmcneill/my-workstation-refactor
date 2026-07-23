@@ -73,8 +73,23 @@ fi
 read -p "Enter Region [${def_region}]: " region
 region=${region:-$def_region}
 
-# Auto-detect cluster and registry names from foundation terraform output
+# Re-sync foundation state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
 foundation_dir="$(dirname "$0")/../terraform/user-foundation"
+foundation_bucket="${project_id}-foundation-tfstate"
+if [ ! -d "$foundation_dir/.terraform" ]; then
+    if gcloud storage buckets describe "gs://${foundation_bucket}" >/dev/null 2>&1; then
+        echo "📦 Foundation state found in gs://${foundation_bucket} but local .terraform/ is missing."
+        read -p "Re-sync foundation state from GCS? [Y/n]: " resync
+        if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
+            echo "Re-initializing foundation terraform..."
+            (cd "$foundation_dir" && terraform init -backend-config="bucket=${foundation_bucket}" -input=false >/dev/null 2>&1) \
+                && echo "✅ Foundation state re-synced." \
+                || echo "⚠️  Could not re-sync foundation state. Using convention defaults."
+        fi
+    fi
+fi
+
+# Auto-detect cluster and registry names from foundation terraform output
 if [ -z "$OPT_CLUSTER_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
     OPT_CLUSTER_NAME=$(cd "$foundation_dir" && terraform output -raw workstation_cluster_id 2>/dev/null || echo "")
 fi
