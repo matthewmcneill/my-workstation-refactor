@@ -44,15 +44,26 @@ if [[ ! "${workstation_name}" =~ ^[a-zA-Z0-9-]+$ ]] || [ "${#workstation_name}" 
     exit 1
 fi
 
-def_project_id=$(gcloud config get-value project 2>/dev/null || echo "")
+# Auto-detect project and region from foundation tfvars if available
+foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
+if [ -f "$foundation_tfvars" ]; then
+    def_project_id=$(grep '^project_id' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+    def_region=$(grep '^region' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
+else
+    def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+    if [ -z "$def_project_id" ]; then
+        def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
+    fi
+    def_region="europe-west2"
+fi
+
 read -p "Enter GCP Project ID [${def_project_id}]: " project_id
 project_id=${project_id:-$def_project_id}
 if [ -z "${project_id}" ]; then
-    echo "Error: Project ID is required."
+    echo "❌ Error: Project ID is required. Set one with: gcloud config set project <PROJECT_ID>"
     exit 1
 fi
 
-def_region="europe-west1"
 read -p "Enter Region [${def_region}]: " region
 region=${region:-$def_region}
 
