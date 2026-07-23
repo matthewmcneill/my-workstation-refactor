@@ -131,16 +131,16 @@ RUN npm install -g firebase-tools \
     && chmod +x /usr/local/bin/bun \
     && rm bun.zip && rmdir bun-linux-x64
 
-# ── 6. Antigravity 2.0 standalone desktop app ──
-# Downloaded from antigravity.google/download — the "main harness" for agentic workflows.
-# Requires a GUI desktop environment to run (Electron app).
-RUN wget -qO /tmp/antigravity.tar.gz \
-        "https://antigravity.google/download/linux-x64" \
-    && mkdir -p /opt/antigravity \
-    && tar -xzf /tmp/antigravity.tar.gz -C /opt/antigravity --strip-components=1 \
-    && ln -sf /opt/antigravity/antigravity /usr/local/bin/antigravity \
-    && rm /tmp/antigravity.tar.gz \
-    || echo "WARNING: Antigravity 2.0 download failed — install manually post-boot"
+# ── 6. Antigravity 2.0 desktop app (Electron) ──
+# Installed via apt repo from us-central1-apt.pkg.dev
+RUN mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg \
+        | gpg --dearmor --yes -o /etc/apt/keyrings/antigravity-repo-key.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/antigravity-repo-key.gpg] https://us-central1-apt.pkg.dev/projects/antigravity-auto-updater-dev/ antigravity-debian main" \
+        | tee /etc/apt/sources.list.d/antigravity.list > /dev/null \
+    && apt-get update \
+    && apt-get install -y antigravity \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # ── 7. Desktop GUI applications ──
 RUN apt-get update \
