@@ -20,12 +20,12 @@ RUN echo customising image... && \
     wget https://gitlab.com/gitlab-org/cli/-/releases/v1.80.4/downloads/glab_1.80.4_linux_amd64.deb && \
     dpkg -i glab_1.80.4_linux_amd64.deb && \
     # add github cli apt repo
-	mkdir -p -m 755 /etc/apt/keyrings && \
-	out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && \
-	cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && \
-	chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && \
-	mkdir -p -m 755 /etc/apt/sources.list.d && \
-	echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null && \
+    mkdir -p -m 755 /etc/apt/keyrings && \
+    out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg && \
+    cat $out | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null && \
+    chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg && \
+    mkdir -p -m 755 /etc/apt/sources.list.d && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null && \
     # install Azure cli
     curl -sL https://aka.ms/InstallAzureCLIDeb | bash && \
     # install AWS cli
@@ -63,6 +63,7 @@ RUN echo customising image... && \
         gettext-base \
         gh \
         dotnet-sdk-10.0 \
+        xclip \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
