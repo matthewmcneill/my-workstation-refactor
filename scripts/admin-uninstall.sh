@@ -22,6 +22,10 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+# Prerequisite checks
+command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
+command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+
 echo "=== Admin Bootstrap Uninstallation ==="
 
 cd "$(dirname "$0")/../terraform/admin-bootstrap"
