@@ -1,5 +1,4 @@
 data "google_workstations_workstation_cluster" "default" {
-  provider               = google-beta
   project                = var.project_id
   workstation_cluster_id = var.workstation_cluster_name
   location               = var.region
