@@ -21,7 +21,7 @@ We are completing the transformation of the `my-workstation` repository from a m
 - **2026-07-23 10:39**: **Human approved work order decomposition (WO0–WO7).** Autonomous execution authorised. Execution order: WO0 → WO1 → WO2 → WO5 → WO6 → WO3 → WO4 → WO7.
 
 ## Work Orders
-- **[ ] [wo0-git-cleanup](wo0-git-cleanup/WORKORDER.md):** Git repository hygiene — archive superseded branches, set correct default branch, establish clean `main` as base.
+- **[x] [wo0-git-cleanup](wo0-git-cleanup/WORKORDER.md):** Git repository hygiene — archived superseded local branches, established clean `main` base. ✅ 2026-07-23
 - **[ ] [wo1-clean-user-foundation](wo1-clean-user-foundation/WORKORDER.md):** Strip CI/CD from `terraform/user-foundation/` — remove `image-builder.tf`, CI/CD variables, and build-related APIs.
 - **[ ] [wo2-workstation-data-sources](wo2-workstation-data-sources/WORKORDER.md):** Refactor `terraform/workstation/` to discover cluster and registry via GCP data sources instead of pass-through variables.
 - **[ ] [wo3-multi-workstation](wo3-multi-workstation/WORKORDER.md):** Implement `active-workstations/` pattern — `user-create-workstation.sh` with dynamic image discovery, Docker label extraction, per-WS state isolation.
