@@ -8,20 +8,45 @@ show_help() {
     echo "automated CI/CD (Cloud Build trigger + weekly scheduler)."
     echo ""
     echo "Options:"
-    echo "  -h, --help           Show this help message"
-    echo "  --skip-cicd          Build image only, skip CI/CD automation setup"
-    echo "  --auto-approve       Skip interactive confirmation prompts"
+    echo "  -h, --help               Show this help message"
+    echo "  --skip-cicd              Build image only, skip CI/CD automation setup"
+    echo "  --auto-approve           Skip interactive confirmation prompts"
+    echo "  --project <PROJECT_ID>   GCP Project ID (default: auto-detect)"
+    echo "  --region <REGION>        GCP Region (default: auto-detect or europe-west2)"
+    echo "  --github-app-id <ID>     GitHub App Installation ID (required for CI/CD setup)"
+    echo "  --github-repo <URL>      GitHub Repository URL (default: auto-detect from git origin)"
+    echo "  --github-branch <BRANCH> Branch to trigger builds on (default: main)"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0"
+    echo ""
+    echo "  # Image build only (headless)"
+    echo "  $0 --skip-cicd --project my-project --region europe-west2 --auto-approve"
+    echo ""
+    echo "  # Full CI/CD setup (headless)"
+    echo "  $0 --project my-project --region europe-west2 --github-app-id 12345678 --github-repo https://github.com/my-org/my-repo --github-branch main --auto-approve"
     echo ""
 }
 
 SKIP_CICD=false
 AUTO_APPROVE=false
+OPT_PROJECT=""
+OPT_REGION=""
+OPT_GITHUB_APP_ID=""
+OPT_GITHUB_REPO=""
+OPT_GITHUB_BRANCH=""
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --skip-cicd) SKIP_CICD=true ;;
         --auto-approve) AUTO_APPROVE=true ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --region) OPT_REGION="$2"; shift ;;
+        --github-app-id) OPT_GITHUB_APP_ID="$2"; shift ;;
+        --github-repo) OPT_GITHUB_REPO="$2"; shift ;;
+        --github-branch) OPT_GITHUB_BRANCH="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -46,11 +71,15 @@ def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
 if [ -z "$def_project_id" ]; then
     def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
 fi
-if [ -n "${def_project_id}" ]; then
-    read -rp "Enter GCP Project ID [${def_project_id}]: " project_id
-    project_id="${project_id:-$def_project_id}"
+if [ -n "$OPT_PROJECT" ]; then
+    project_id="$OPT_PROJECT"
 else
-    read -rp "Enter GCP Project ID: " project_id
+    if [ -n "${def_project_id}" ]; then
+        read -rp "Enter GCP Project ID [${def_project_id}]: " project_id
+        project_id="${project_id:-$def_project_id}"
+    else
+        read -rp "Enter GCP Project ID: " project_id
+    fi
 fi
 
 if [ -z "${project_id}" ]; then
@@ -68,8 +97,12 @@ if [ -z "$def_region" ]; then
     def_region=$(gcloud config get-value compute/region 2>/dev/null | grep -v '(unset)' || echo "")
 fi
 def_region="${def_region:-europe-west2}"
-read -rp "Enter Region [${def_region}]: " region
-region="${region:-$def_region}"
+if [ -n "$OPT_REGION" ]; then
+    region="$OPT_REGION"
+else
+    read -rp "Enter Region [${def_region}]: " region
+    region="${region:-$def_region}"
+fi
 
 # Re-sync foundation state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
 foundation_dir="$(dirname "$0")/../../terraform/user-foundation"
@@ -77,7 +110,11 @@ foundation_bucket="${project_id}-foundation-tfstate"
 if [ ! -d "$foundation_dir/.terraform" ]; then
     if gcloud storage buckets describe "gs://${foundation_bucket}" >/dev/null 2>&1; then
         echo "📦 Foundation state found in gs://${foundation_bucket} but local .terraform/ is missing."
-        read -rp "Re-sync foundation state from GCS? [Y/n]: " resync
+        if [ "$AUTO_APPROVE" = true ]; then
+            resync="Y"
+        else
+            read -rp "Re-sync foundation state from GCS? [Y/n]: " resync
+        fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing foundation terraform..."
             (cd "$foundation_dir" && terraform init -backend-config="bucket=${foundation_bucket}" -input=false >/dev/null 2>&1) \
@@ -169,18 +206,26 @@ if [ "$SKIP_CICD" = false ]; then
     echo ""
     echo "--- Setting up CI/CD automation ---"
 
-    read -rp "Enter GitHub App Installation ID: " github_app_installation_id
+    if [ -n "$OPT_GITHUB_APP_ID" ]; then
+        github_app_installation_id="$OPT_GITHUB_APP_ID"
+    else
+        read -rp "Enter GitHub App Installation ID: " github_app_installation_id
+    fi
     if [ -z "${github_app_installation_id}" ]; then
         echo "❌ Error: GitHub App Installation ID is required for CI/CD setup."
         exit 1
     fi
 
     detected_repo_url=$(git remote get-url origin 2>/dev/null || echo "")
-    if [ -n "${detected_repo_url}" ]; then
-        read -rp "Enter GitHub Repository URL [${detected_repo_url}]: " github_repository_url
-        github_repository_url="${github_repository_url:-$detected_repo_url}"
+    if [ -n "$OPT_GITHUB_REPO" ]; then
+        github_repository_url="$OPT_GITHUB_REPO"
     else
-        read -rp "Enter GitHub Repository URL: " github_repository_url
+        if [ -n "${detected_repo_url}" ]; then
+            read -rp "Enter GitHub Repository URL [${detected_repo_url}]: " github_repository_url
+            github_repository_url="${github_repository_url:-$detected_repo_url}"
+        else
+            read -rp "Enter GitHub Repository URL: " github_repository_url
+        fi
     fi
 
     if [ -z "${github_repository_url}" ]; then
@@ -188,8 +233,12 @@ if [ "$SKIP_CICD" = false ]; then
         exit 1
     fi
 
-    read -rp "Enter branch to trigger builds on [main]: " github_branch
-    github_branch="${github_branch:-main}"
+    if [ -n "$OPT_GITHUB_BRANCH" ]; then
+        github_branch="$OPT_GITHUB_BRANCH"
+    else
+        read -rp "Enter branch to trigger builds on [main]: " github_branch
+        github_branch="${github_branch:-main}"
+    fi
 
     CONNECTION_NAME="ce-workstation-github-conn"
     if gcloud builds connections describe "${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
