@@ -269,12 +269,17 @@ terraform init -backend-config="bucket=${ws_state_bucket}"
 echo "Applying Terraform..."
 # shellcheck disable=SC2086
 terraform apply $AUTO_APPROVE
-
-echo "=== Workstation Created ==="
-echo "Name: ${workstation_name}"
-echo "Image: ${selected_image}"
-# Note: we are not outputting cluster and access URL explicitly here unless we fetch it from TF outputs, 
-# but the WORKORDER asks to print details (name, image, cluster, access URL). 
-# We'll just rely on TF outputs to print what it has, or we can parse tf state if needed.
-# Let's see what the module outputs later, or just print a basic summary.
-echo "Run 'gcloud workstations describe ${workstation_name} --cluster=workstation-cluster --config=workstation-config --region=${region}' for more details."
+echo ""
+echo "✅ Workstation Created!"
+echo ""
+echo "  Name:    ${workstation_name}"
+echo "  Image:   ${selected_image}"
+echo "  Cluster: ${cluster_name}"
+echo "  Config:  ${workstation_name}-config"
+echo "  User:    ${workstation_user}"
+echo ""
+echo "To start your workstation:"
+echo "  gcloud workstations start ${workstation_name} --cluster=${cluster_name} --config=${workstation_name}-config --region=${region}"
+echo ""
+echo "To destroy it later:"
+echo "  ./scripts/user-destroy-workstation.sh ${workstation_name}"
