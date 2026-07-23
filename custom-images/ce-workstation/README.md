@@ -23,7 +23,7 @@ The following LABEL values control workstation settings. See the taxonomy docs i
 ## Quick Start — Build & Install
 To build the image and optionally set up CI/CD:
 ```bash
-./scripts/install-ce-workstation-cicd.sh
+./custom-images/ce-workstation/install.sh
 ```
 - Use the `--skip-cicd` flag for image-only build.
 - Use `--help` for full options.

@@ -33,7 +33,6 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │   ├── user-foundation-uninstall.sh  # Destroys Phase 2 User Foundation
 │   ├── user-create-workstation.sh    # Creates Phase 3 Workstation instance
 │   ├── user-destroy-workstation.sh   # Destroys Phase 3 Workstation instance
-│   ├── install-ce-workstation-cicd.sh  # Builds CE image & sets up CI/CD automation
 │   └── nuke-all.sh                   # Complete teardown helper script
 ├── terraform/
 │   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts, Secrets)
@@ -49,6 +48,7 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │       └── image-authoring-guide.md  # Custom image authoring & Docker LABEL taxonomy guide
 ├── custom-images/                    # Phase 4: Custom workstation image definitions
 │   └── ce-workstation/              # Canonical CE developer image (reference implementation)
+│       ├── install.sh               # Builds CE image & sets up CI/CD automation
 │       ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
 │       └── README.md               # Image documentation
 └── image/                            # Reference CE workstation Docker image definition

@@ -60,7 +60,7 @@ fi
 
 # Region detection: foundation tfvars → gcloud config → default
 def_region=""
-foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
+foundation_tfvars="$(dirname "$0")/../../terraform/user-foundation/terraform.tfvars"
 if [ -f "$foundation_tfvars" ]; then
     def_region=$(grep '^region' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
 fi
@@ -72,7 +72,7 @@ read -rp "Enter Region [${def_region}]: " region
 region="${region:-$def_region}"
 
 # Re-sync foundation state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
-foundation_dir="$(dirname "$0")/../terraform/user-foundation"
+foundation_dir="$(dirname "$0")/../../terraform/user-foundation"
 foundation_bucket="${project_id}-foundation-tfstate"
 if [ ! -d "$foundation_dir/.terraform" ]; then
     if gcloud storage buckets describe "gs://${foundation_bucket}" >/dev/null 2>&1; then
@@ -137,7 +137,7 @@ fi
 
 # Step 3: Build & Push Image
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
 
 echo "Building CE Workstation image..."
