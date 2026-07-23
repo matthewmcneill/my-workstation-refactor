@@ -141,11 +141,14 @@ pat_version=$(gcloud secrets versions list github-pat-secret --project="${projec
 if [ -z "${pat_version}" ]; then
     echo "⚠️  No GitHub PAT stored yet."
     echo ""
-    echo "You need a GitHub Personal Access Token (fine-grained) with:"
-    echo "  • Repository access: your workstation image repo(s)"
-    echo "  • Permissions: Contents (read), Metadata (read)"
+    echo "Cloud Build requires a classic GitHub Personal Access Token with:"
+    echo "  • repo (full repository access)"
+    echo "  • read:user"
+    echo "  • read:org (if your repo is in an organisation)"
     echo ""
-    echo "Create one at: https://github.com/settings/personal-access-tokens/new"
+    echo "⚠️  Fine-grained tokens do NOT work with Cloud Build connections."
+    echo ""
+    echo "Create one at: https://github.com/settings/tokens/new"
     echo ""
 
     if [ "$DRY_RUN" = true ]; then
