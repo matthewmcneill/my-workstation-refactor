@@ -48,6 +48,10 @@ if [ -f "terraform.tfvars" ]; then
 else
     read -p "Enter GCP Project ID [${def_project_id}]: " project_id
     project_id=${project_id:-$def_project_id}
+    if [ -z "$project_id" ]; then
+        echo "❌ Error: No project ID specified. Set one with: gcloud config set project <PROJECT_ID>"
+        exit 1
+    fi
     read -p "Enter Region [${def_region}]: " region
     region=${region:-$def_region}
 
