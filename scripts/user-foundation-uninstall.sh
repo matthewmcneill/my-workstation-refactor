@@ -9,14 +9,24 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval"
+    echo "  --project <ID>       GCP Project ID"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0"
+    echo ""
+    echo "  # Headless execution"
+    echo "  $0 --project my-project --auto-approve"
     echo ""
 }
 
 AUTO_APPROVE=""
+OPT_PROJECT=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --project) OPT_PROJECT="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -32,7 +42,9 @@ cd "$(dirname "$0")/../terraform/user-foundation"
 
 if [ ! -d ".terraform" ]; then
     # Attempt to re-sync from GCS (e.g. fresh clone after Cloud Shell wipe)
-    if [ -f "terraform.tfvars" ]; then
+    if [ -n "$OPT_PROJECT" ]; then
+        project_id="$OPT_PROJECT"
+    elif [ -f "terraform.tfvars" ]; then
         project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
     else
         def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
@@ -45,7 +57,11 @@ if [ ! -d ".terraform" ]; then
     state_bucket="${project_id}-foundation-tfstate"
     if gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
         echo "📦 State found in gs://${state_bucket} but local .terraform/ is missing."
-        read -p "Re-sync state from GCS? [Y/n]: " resync
+        if [ -n "$AUTO_APPROVE" ]; then
+            resync="Y"
+        else
+            read -p "Re-sync state from GCS? [Y/n]: " resync
+        fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
             terraform init -backend-config="bucket=${state_bucket}"
@@ -58,7 +74,12 @@ if [ ! -d ".terraform" ]; then
         exit 1
     fi
 else
-    if [ -f "terraform.tfvars" ]; then
+    if [ -n "$OPT_PROJECT" ]; then
+        project_id="$OPT_PROJECT"
+        state_bucket="${project_id}-foundation-tfstate"
+        echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
+        terraform init -backend-config="bucket=${state_bucket}"
+    elif [ -f "terraform.tfvars" ]; then
         project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
         state_bucket="${project_id}-foundation-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."

@@ -9,14 +9,30 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  --project <ID>       GCP Project ID"
+    echo "  --region <REGION>    GCP Region (default: europe-west2)"
+    echo "  --user <EMAIL>       Workstation user email"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0"
+    echo ""
+    echo "  # Headless execution"
+    echo "  $0 --project my-project --region europe-west2 --user user@gcp.altostrat.com --auto-approve"
     echo ""
 }
 
 AUTO_APPROVE=""
+OPT_PROJECT=""
+OPT_REGION=""
+OPT_USER=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --region) OPT_REGION="$2"; shift ;;
+        --user) OPT_USER="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -46,21 +62,33 @@ cd "$(dirname "$0")/../terraform/admin-bootstrap"
 
 if [ ! -f "terraform.tfvars" ]; then
     echo "No terraform.tfvars found. Let's create one..."
-    read -rp "Enter target project ID [${default_project}]: " project_id
-    project_id="${project_id:-$default_project}"
-    
-    read -rp "Enter Region (default: europe-west2): " region
-    region=${region:-europe-west2}
-    
-    default_user="${full_user_email}"
-    if [ -n "$default_user" ]; then
-        read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
-        workstation_user="${workstation_user:-$default_user}"
+    if [ -n "$OPT_PROJECT" ]; then
+        project_id="$OPT_PROJECT"
     else
-        read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+        read -rp "Enter target project ID [${default_project}]: " project_id
+        project_id="${project_id:-$default_project}"
+    fi
+
+    if [ -n "$OPT_REGION" ]; then
+        region="$OPT_REGION"
+    else
+        read -rp "Enter Region (default: europe-west2): " region
+        region=${region:-europe-west2}
+    fi
+
+    if [ -n "$OPT_USER" ]; then
+        workstation_user="$OPT_USER"
+    else
+        default_user="${full_user_email}"
+        if [ -n "$default_user" ]; then
+            read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
+            workstation_user="${workstation_user:-$default_user}"
+        else
+            read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+        fi
     fi
     validate_argolis_email "$workstation_user"
-    
+
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
@@ -71,16 +99,35 @@ else
     echo "Using existing terraform.tfvars"
     existing_project=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
     target_default="${existing_project:-$default_project}"
-    read -rp "Enter target project ID [${target_default}]: " project_id
-    project_id="${project_id:-$target_default}"
-    
-    if ! grep -q '^workstation_user' terraform.tfvars; then
-        default_user="${full_user_email}"
-        if [ -n "$default_user" ]; then
-            read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
-            workstation_user="${workstation_user:-$default_user}"
+    if [ -n "$OPT_PROJECT" ]; then
+        project_id="$OPT_PROJECT"
+    else
+        read -rp "Enter target project ID [${target_default}]: " project_id
+        project_id="${project_id:-$target_default}"
+    fi
+
+    if [ -n "$OPT_REGION" ]; then
+        region="$OPT_REGION"
+        if grep -q '^region' terraform.tfvars; then
+            sed -i.bak "s/^region = .*/region = \"${region}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
         else
-            read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+            echo "region = \"${region}\"" >> terraform.tfvars
+        fi
+    else
+        region=$(grep '^region' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
+    fi
+
+    if ! grep -q '^workstation_user' terraform.tfvars; then
+        if [ -n "$OPT_USER" ]; then
+            workstation_user="$OPT_USER"
+        else
+            default_user="${full_user_email}"
+            if [ -n "$default_user" ]; then
+                read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
+                workstation_user="${workstation_user:-$default_user}"
+            else
+                read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+            fi
         fi
         validate_argolis_email "$workstation_user"
         echo "workstation_user = \"${workstation_user}\"" >> terraform.tfvars

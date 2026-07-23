@@ -9,14 +9,27 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  --project <ID>       GCP Project ID"
+    echo "  --region <REGION>    GCP Region (default: europe-west2)"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0"
+    echo ""
+    echo "  # Headless execution"
+    echo "  $0 --project my-project --region europe-west2 --auto-approve"
     echo ""
 }
 
 AUTO_APPROVE=""
+OPT_PROJECT=""
+OPT_REGION=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --region) OPT_REGION="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -45,15 +58,30 @@ fi
 
 if [ -f "terraform.tfvars" ]; then
     echo "Using existing terraform.tfvars"
+    if [ -n "$OPT_PROJECT" ]; then
+        sed -i.bak "s/^project_id = .*/project_id = \"${OPT_PROJECT}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
+    fi
+    if [ -n "$OPT_REGION" ]; then
+        sed -i.bak "s/^region = .*/region = \"${OPT_REGION}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
+    fi
 else
-    read -p "Enter GCP Project ID [${def_project_id}]: " project_id
-    project_id=${project_id:-$def_project_id}
+    if [ -n "$OPT_PROJECT" ]; then
+        project_id="$OPT_PROJECT"
+    else
+        read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+        project_id=${project_id:-$def_project_id}
+    fi
     if [ -z "$project_id" ]; then
         echo "❌ Error: No project ID specified. Set one with: gcloud config set project <PROJECT_ID>"
         exit 1
     fi
-    read -p "Enter Region [${def_region}]: " region
-    region=${region:-$def_region}
+
+    if [ -n "$OPT_REGION" ]; then
+        region="$OPT_REGION"
+    else
+        read -p "Enter Region [${def_region}]: " region
+        region=${region:-$def_region}
+    fi
 
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
