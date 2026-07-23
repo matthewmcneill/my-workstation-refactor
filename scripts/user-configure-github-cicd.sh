@@ -217,6 +217,16 @@ else
     if [ "$DRY_RUN" = true ]; then
         echo "[DRY-RUN] Would create GitHub connection '${CONNECTION_NAME}' with app installation ID ${github_app_installation_id}"
     else
+        # Ensure Cloud Build service agent can read the PAT secret
+        project_number=$(gcloud projects describe "${project_id}" --format="value(projectNumber)")
+        cb_agent="serviceAccount:service-${project_number}@gcp-sa-cloudbuild.iam.gserviceaccount.com"
+        echo "Granting Cloud Build service agent access to PAT secret..."
+        gcloud secrets add-iam-policy-binding github-pat-secret \
+          --project="${project_id}" \
+          --member="${cb_agent}" \
+          --role="roles/secretmanager.secretAccessor" \
+          --quiet >/dev/null 2>&1 || true
+
         echo "Creating GitHub connection '${CONNECTION_NAME}'..."
         gcloud builds connections create github "${CONNECTION_NAME}" \
           --region="${region}" \
