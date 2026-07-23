@@ -8,7 +8,8 @@ RUN echo customising image... && \
     npm install -g @google/gemini-cli firebase-tools && \
     # install agy cli
     curl -fsSL https://antigravity.google/cli/install.sh | bash && \
-    mv agy /usr/local/bin/agy && \
+    ls ~/.local/bin/ && \
+    mv ~/.local/bin/agy /usr/local/bin/agy && \
     # install hashicorp tools
     wget -O - https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg && \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list && \
