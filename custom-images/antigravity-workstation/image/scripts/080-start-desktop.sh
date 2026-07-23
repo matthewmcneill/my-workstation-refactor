@@ -1,7 +1,7 @@
 #!/bin/bash
 # 080-start-desktop.sh — Start XFCE4 desktop via KasmVNC, serve on port 80
 # Runs as a workstation startup script in /etc/workstation-startup.d/
-# This script runs as root; we configure and launch KasmVNC for the 'user' account.
+# This script runs as root; KasmVNC binds to privileged port 80.
 
 # Don't use set -e — we want to log errors, not die silently
 set +e
@@ -26,10 +26,19 @@ if ! id "${WS_USER}" &>/dev/null; then
     exit 1
 fi
 
-# Create VNC config directory (owned by user)
+# ── Generate self-signed SSL cert (KasmVNC requires it even with sslOnly 0) ──
+if [ ! -f /etc/ssl/private/ssl-cert-snakeoil.key ]; then
+    echo "[080-start-desktop] Generating self-signed SSL certificate..."
+    openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+        -keyout /etc/ssl/private/ssl-cert-snakeoil.key \
+        -out /etc/ssl/certs/ssl-cert-snakeoil.pem \
+        -subj '/CN=localhost' 2>/dev/null
+fi
+
+# ── Configure KasmVNC for the user ──
 mkdir -p "${HOME_DIR}/.vnc"
 
-# Generate KasmVNC config
+# KasmVNC YAML config (note: user_session.session_type must be shared|exclusive, NOT a DE name)
 cat > "${HOME_DIR}/.vnc/kasmvnc.yaml" << 'YAML'
 desktop:
   resolution:
@@ -44,8 +53,6 @@ network:
     require_ssl: false
   udp:
     public_ip: auto
-user_session:
-  session_type: xfce
 YAML
 
 # Create xstartup to launch XFCE4
@@ -58,26 +65,33 @@ exec startxfce4
 XSTARTUP
 chmod +x "${HOME_DIR}/.vnc/xstartup"
 
-# Generate a random VNC password at boot (purely ceremonial — Cloud Workstations
-# proxy handles real auth via IAM, this just satisfies KasmVNC's startup requirement)
-VNC_PASS=$(openssl rand -base64 12)
-runuser -u "${WS_USER}" -- bash -c "printf '%s\n%s\n' '${VNC_PASS}' '${VNC_PASS}' | kasmvncpasswd -u ${WS_USER} -w" 2>&1 || \
-    printf '%s\n%s\nyes\n' "${VNC_PASS}" "${VNC_PASS}" | runuser -u "${WS_USER}" -- kasmvncpasswd "${HOME_DIR}/.vnc/passwd" 2>&1 || \
-    echo "[080-start-desktop] WARNING: Could not set VNC password"
+# Mark DE as already selected — bypasses KasmVNC's interactive select-de.sh prompt
+touch "${HOME_DIR}/.vnc/.de-was-selected"
 
-# Fix ownership — everything in .vnc must be owned by user
 chown -R "${WS_USER}:${WS_USER}" "${HOME_DIR}/.vnc"
 
-# Start dbus session bus if not running (required by XFCE)
+# ── Configure root's VNC (server runs as root to bind port 80) ──
+mkdir -p /root/.vnc
+cp "${HOME_DIR}/.vnc/kasmvnc.yaml" /root/.vnc/kasmvnc.yaml
+cp "${HOME_DIR}/.vnc/xstartup" /root/.vnc/xstartup
+touch /root/.vnc/.de-was-selected
+
+# ── Set VNC password ──
+# Generate a random password at boot (purely ceremonial — Cloud Workstations
+# proxy handles real auth via IAM, this just satisfies KasmVNC's requirement)
+VNC_PASS=$(openssl rand -base64 12)
+printf '%s\n%s\n' "${VNC_PASS}" "${VNC_PASS}" | kasmvncpasswd -u "${WS_USER}" -w 2>/dev/null || \
+    echo "[080-start-desktop] WARNING: Could not set VNC password"
+
+# Start dbus if not running (required by XFCE)
 if [ ! -e /run/dbus/system_bus_socket ]; then
     mkdir -p /run/dbus
     dbus-daemon --system --fork 2>/dev/null || true
 fi
 
-# Start KasmVNC server as user
-# Using -websocketPort to override the config and bind to port 80
-# Running as root so we can bind to privileged port 80, then the VNC session runs as user
+# ── Launch KasmVNC as root (needed for port 80) ──
 echo "[080-start-desktop] Launching kasmvncserver on display :${DISPLAY_NUM}..."
+export HOME=/root
 kasmvncserver \
     ":${DISPLAY_NUM}" \
     -geometry "${RESOLUTION}" \
@@ -85,19 +99,16 @@ kasmvncserver \
     -websocketPort "${WEB_PORT}" \
     -sslOnly 0 \
     -interface 0.0.0.0 \
-    -xstartup "${HOME_DIR}/.vnc/xstartup" \
-    -Log "*:stderr:30" 2>&1 &
+    -xstartup "${HOME_DIR}/.vnc/xstartup" 2>&1 &
 
 # Give it a moment to start
-sleep 3
+sleep 5
 
-# Verify it started
-if netstat -tlnp 2>/dev/null | grep -q ":${WEB_PORT}" || \
-   grep -q "Listening" /tmp/.X${DISPLAY_NUM}-lock 2>/dev/null || \
-   test -e /tmp/.X11-unix/X${DISPLAY_NUM}; then
-    echo "[080-start-desktop] ✅ KasmVNC desktop started on port ${WEB_PORT} (display :${DISPLAY_NUM})"
+# Verify
+HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${WEB_PORT} 2>/dev/null || echo "000")
+if [ "${HTTP_CODE}" != "000" ]; then
+    echo "[080-start-desktop] ✅ KasmVNC desktop started on port ${WEB_PORT} (HTTP ${HTTP_CODE})"
 else
-    echo "[080-start-desktop] ⚠️  KasmVNC may not have started correctly. Check ~/.vnc/*.log"
-    ls -la "${HOME_DIR}/.vnc/"*.log 2>/dev/null
-    cat "${HOME_DIR}/.vnc/"*.log 2>/dev/null | tail -20
+    echo "[080-start-desktop] ⚠️  KasmVNC may not have started. Check /root/.vnc/*.log"
+    cat /root/.vnc/*.log 2>/dev/null | tail -10
 fi
