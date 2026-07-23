@@ -157,6 +157,33 @@ RUN apt-get update \
     && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# ── 8. Startup scripts for workstation boot ──
+# ── 8. Container-safe patches for Electron/Chrome apps ──
+# Chrome wrapper: inject --no-sandbox --disable-gpu into the wrapper script
+# This is the ONLY reliable injection point — .desktop flags don't apply to
+# programmatic launches (xdg-open, Antigravity OAuth flow, etc.)
+RUN sed -i 's|exec -a "$0" "$HERE/chrome" "$@"|exec -a "$0" "$HERE/chrome" --no-sandbox --disable-gpu "$@"|' \
+        /opt/google/chrome/google-chrome \
+    # Antigravity .desktop: add --no-sandbox --disable-gpu to Exec lines
+    && sed -i 's|Exec=/usr/share/antigravity/antigravity|Exec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu|g' \
+        /usr/share/applications/antigravity.desktop \
+    # Chrome .desktop: add --no-sandbox to Exec lines (--disable-gpu via wrapper)
+    && sed -i 's|Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --no-sandbox|g' \
+        /usr/share/applications/google-chrome.desktop \
+    # Set Chrome as default browser
+    && update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true \
+    && update-alternatives --set gnome-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
+
+# ── 9. Wallpaper + default browser MIME types ──
+COPY assets/antigravity_background.jpg /usr/share/backgrounds/
+
+# System-wide default MIME handlers (Chrome for http/https)
+RUN mkdir -p /etc/xdg \
+    && printf '[Default Applications]\n\
+x-scheme-handler/http=google-chrome.desktop\n\
+x-scheme-handler/https=google-chrome.desktop\n\
+x-scheme-handler/about=google-chrome.desktop\n\
+text/html=google-chrome.desktop\n' > /etc/xdg/mimeapps.list
+
+# ── 10. Startup scripts for workstation boot ──
 COPY scripts/*.sh /etc/workstation-startup.d/
 RUN chmod +x /etc/workstation-startup.d/*.sh

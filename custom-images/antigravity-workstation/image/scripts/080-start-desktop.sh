@@ -29,6 +29,11 @@ fi
 # ── Allow unprivileged user to bind port 80 ──
 sysctl -w net.ipv4.ip_unprivileged_port_start=80
 
+# ── Expand /dev/shm from default 64MB to 2GB ──
+# Chrome/Electron use shared memory heavily for renderer processes.
+# The Docker default of 64MB causes SIGKILL on renderer tabs.
+mount -o remount,size=2G /dev/shm 2>/dev/null || echo "[080-start-desktop] WARNING: Could not remount /dev/shm"
+
 # ── Generate self-signed SSL cert if missing (KasmVNC requires it even with sslOnly 0) ──
 CERT_DIR="${HOME_DIR}/.vnc"
 mkdir -p "${CERT_DIR}"
@@ -112,4 +117,17 @@ if [ "${HTTP_CODE}" != "000" ]; then
 else
     echo "[080-start-desktop] ⚠️  KasmVNC may not have started. Check ${HOME_DIR}/.vnc/*.log"
     cat "${HOME_DIR}/.vnc/"*.log 2>/dev/null | tail -10
+fi
+
+# ── Set wallpaper on first boot ──
+if [ -f /usr/share/backgrounds/antigravity_background.jpg ]; then
+    # Wait for XFCE to initialise its config
+    sleep 3
+    runuser -u "${WS_USER}" -- bash -c "
+        export DISPLAY=:${DISPLAY_NUM}
+        xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVNC-0/workspace0/last-image \
+            -s /usr/share/backgrounds/antigravity_background.jpg --create -t string 2>/dev/null
+        xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorVNC-0/workspace0/image-style \
+            -s 5 --create -t int 2>/dev/null
+    " && echo "[080-start-desktop] 🖼️  Wallpaper set" || true
 fi
