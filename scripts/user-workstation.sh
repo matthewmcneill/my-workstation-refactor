@@ -46,7 +46,7 @@ fi
 workstation_cluster_id=$(terraform output -raw workstation_cluster_id 2>/dev/null || echo "")
 
 if [ -z "$workstation_cluster_id" ] || [[ "$workstation_cluster_id" == *"No outputs found"* ]]; then
-    echo "Error: Failed to fetch workstation_cluster_id from foundation outputs. Did you run user-foundation.sh?"
+    echo "Error: Failed to fetch workstation_cluster_id from foundation outputs. Did you run user-foundation-install.sh?"
     exit 1
 fi
 

@@ -29,7 +29,7 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 ├── scripts/                          # Operational automation & lifecycle scripts
 │   ├── admin-install.sh              # Deploys Phase 1 Admin Bootstrap
 │   ├── admin-uninstall.sh            # Destroys Phase 1 Admin Bootstrap
-│   ├── user-foundation.sh            # Deploys Phase 2 User Foundation
+│   ├── user-foundation-install.sh            # Deploys Phase 2 User Foundation
 │   ├── user-foundation-uninstall.sh  # Destroys Phase 2 User Foundation
 │   ├── user-create-workstation.sh    # Creates Phase 3 Workstation instance
 │   ├── user-destroy-workstation.sh   # Destroys Phase 3 Workstation instance
@@ -73,7 +73,7 @@ printf "<YOUR_GITHUB_PAT>" | gcloud secrets versions add github-pat-secret --dat
 ### Step 2: User Foundation (Run as Tenant User)
 Deploy the foundational network and cluster (run once per project):
 ```bash
-./scripts/user-foundation.sh
+./scripts/user-foundation-install.sh
 ```
 
 ### Step 3: Create Cloud Workstation (Run as Tenant User)

@@ -35,7 +35,8 @@ if [ -f "../admin-bootstrap/terraform.tfvars" ]; then
     def_project_id=$(grep '^project_id' ../admin-bootstrap/terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
     def_region=$(grep '^region' ../admin-bootstrap/terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
 else
-    def_project_id=""
+    # Fallback to current gcloud project
+    def_project_id=$(gcloud config get-value project 2>/dev/null || echo "")
     def_region="europe-west2"
 fi
 

@@ -51,7 +51,7 @@ This plan outlines the steps required to validate the refactored Infrastructure-
    ```
 2. **Execute User Foundation Script:**
    ```bash
-   ./scripts/user-foundation.sh
+   ./scripts/user-foundation-install.sh
    ```
    *The script will detect parameters from Phase 1, create state bucket `gs://<PROJECT_ID>-foundation-tfstate`, and run terraform apply.*
 3. **Verification Checkpoints (Tenant User Foundation):**

@@ -47,7 +47,7 @@ To align with the Principle of Least Privilege, strict separation of concerns, a
 ### Phase 2 — User Foundation (`terraform/user-foundation`)
 * **Persona:** Tenant User
 * **State Bucket:** `${project_id}-foundation-tfstate`
-* **Automation Script:** `scripts/user-foundation.sh` / `scripts/user-foundation-uninstall.sh`
+* **Automation Script:** `scripts/user-foundation-install.sh` / `scripts/user-foundation-uninstall.sh`
 * **Scope:** Provisions shared project infrastructure required to host workstations. Runs **once** per project environment.
   * Dedicated VPC (`workstation-vpc`), subnet, Cloud Router, and Cloud NAT.
   * Central Cloud Workstation Cluster (`workstation-cluster`).
@@ -97,5 +97,5 @@ Each phase and each workstation instance uses isolated Cloud Storage backends to
 | Phase | State Bucket Naming Pattern | Provisioned & Initialized By |
 | --- | --- | --- |
 | Admin Bootstrap | `${project_id}-tfstate` | `scripts/admin-install.sh` |
-| User Foundation | `${project_id}-foundation-tfstate` | `scripts/user-foundation.sh` |
+| User Foundation | `${project_id}-foundation-tfstate` | `scripts/user-foundation-install.sh` |
 | Workstation Instance | `${project_id}-ws-${workstation_name}-tfstate` | `scripts/user-create-workstation.sh` |

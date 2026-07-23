@@ -138,6 +138,6 @@ echo "  • Secret Manager secret: github-pat-secret (empty — will be populate
 echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations"
 echo ""
 echo "Next steps:"
-echo "  1. The tenant user can now run: ./scripts/user-foundation.sh"
+echo "  1. The tenant user can now run: ./scripts/user-foundation-install.sh"
 echo "  2. Then create workstations with: ./scripts/user-create-workstation.sh"
 echo "  3. To set up CI/CD for custom images, see: docs/contributing/image-authoring-guide.md"
