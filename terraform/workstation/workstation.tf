@@ -1,7 +1,7 @@
 resource "google_workstations_workstation_config" "default" {
   provider               = google-beta
   workstation_config_id  = "${var.workstation_name}-config"
-  workstation_cluster_id = data.google_workstations_workstation_cluster.default.workstation_cluster_id
+  workstation_cluster_id = var.workstation_cluster_name
   location               = var.region
 
   host {
@@ -40,7 +40,7 @@ resource "google_workstations_workstation" "default" {
   workstation_id         = var.workstation_name
   display_name           = "My Workstation"
   workstation_config_id  = google_workstations_workstation_config.default.workstation_config_id
-  workstation_cluster_id = data.google_workstations_workstation_cluster.default.workstation_cluster_id
+  workstation_cluster_id = var.workstation_cluster_name
   location               = var.region
 }
 

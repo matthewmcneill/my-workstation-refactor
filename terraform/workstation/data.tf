@@ -1,8 +1,4 @@
-data "google_workstations_workstation_cluster" "default" {
-  project                = var.project_id
-  workstation_cluster_id = var.workstation_cluster_name
-  location               = var.region
-}
+
 
 data "google_artifact_registry_repository" "registry" {
   project       = var.project_id
