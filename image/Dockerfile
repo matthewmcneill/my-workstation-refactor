@@ -8,7 +8,6 @@ RUN echo customising image... && \
     npm install -g @google/gemini-cli firebase-tools && \
     # install agy cli
     curl -fsSL https://antigravity.google/cli/install.sh | bash && \
-    ls ~/.local/bin/ && \
     mv ~/.local/bin/agy /usr/local/bin/agy && \
     # install hashicorp tools
     wget -O - https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg && \
@@ -34,7 +33,7 @@ RUN echo customising image... && \
     unzip awscliv2.zip && \
     ./aws/install && \
     # Install the Pulumi SDK, including the cli and language runtimes.
-    curl -fsSL https://get.pulumi.com/ | bash -s -- --version $PULUMI_VERSION && \
+    curl -fsSL https://get.pulumi.com/ | bash && \
     mv ~/.pulumi/bin/* /usr/local/bin && \
     # update and upgrade any system packages
     apt-get update && apt-get -y upgrade && \
