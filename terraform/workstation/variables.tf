@@ -9,6 +9,29 @@ variable "region" {
   default     = "europe-west2"
 }
 
+variable "workstation_cluster_name" {
+  description = "The name of the workstation cluster."
+  type        = string
+  default     = "my-workstation-cluster"
+}
+
+variable "artifact_registry_name" {
+  description = "The name of the Artifact Registry repository."
+  type        = string
+  default     = "my-workstation-image"
+}
+
+variable "workstation_sa_name" {
+  description = "The name of the service account used by the workstation."
+  type        = string
+  default     = "my-workstation-sa"
+}
+
+variable "workstation_name" {
+  description = "The name of the workstation to create."
+  type        = string
+}
+
 variable "machine_type" {
   description = "The machine type for the Cloud Workstation."
   type        = string
@@ -33,21 +56,10 @@ variable "enable_build_trigger" {
   default     = false
 }
 
-variable "artifact_registry_name" {
-  description = "The name of the Artifact Registry repository."
-  type        = string
-  default     = "my-workstation-image"
-}
-
 variable "workstation_image" {
   description = "The fallback container image to use for the workstation if enable_build_trigger is false."
   type        = string
   default     = "europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
-}
-
-variable "workstation_cluster_id" {
-  description = "The ID of the workstation cluster provided by admin bootstrap."
-  type        = string
 }
 
 variable "workstation_user" {

@@ -1,7 +1,7 @@
 resource "google_workstations_workstation_config" "default" {
   provider               = google-beta
-  workstation_config_id  = "my-workstation-config"
-  workstation_cluster_id = var.workstation_cluster_id
+  workstation_config_id  = "${var.workstation_name}-config"
+  workstation_cluster_id = data.google_workstations_workstation_cluster.default.workstation_cluster_id
   location               = var.region
 
   host {
@@ -14,7 +14,7 @@ resource "google_workstations_workstation_config" "default" {
         enable_vtpm                 = true
         enable_integrity_monitoring = true
       }
-      service_account = "my-workstation-sa@${var.project_id}.iam.gserviceaccount.com"
+      service_account = data.google_service_account.workstation_sa.email
     }
   }
 
@@ -31,16 +31,16 @@ resource "google_workstations_workstation_config" "default" {
   idle_timeout = "${var.idle_timeout}s"
 
   container {
-    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${var.artifact_registry_name}/my-workstation" : var.workstation_image
+    image = var.enable_build_trigger ? "${var.region}-docker.pkg.dev/${var.project_id}/${data.google_artifact_registry_repository.registry.name}/my-workstation" : var.workstation_image
   }
 }
 
 resource "google_workstations_workstation" "default" {
   provider               = google-beta
-  workstation_id         = "my-workstation"
+  workstation_id         = var.workstation_name
   display_name           = "My Workstation"
   workstation_config_id  = google_workstations_workstation_config.default.workstation_config_id
-  workstation_cluster_id = var.workstation_cluster_id
+  workstation_cluster_id = data.google_workstations_workstation_cluster.default.workstation_cluster_id
   location               = var.region
 }
 
