@@ -70,6 +70,8 @@ if [ -f "terraform.tfvars" ]; then
 else
     if [ -n "$OPT_PROJECT" ]; then
         project_id="$OPT_PROJECT"
+    elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_project_id" ]; then
+        project_id="$def_project_id"
     else
         read -p "Enter GCP Project ID [${def_project_id}]: " project_id
         project_id=${project_id:-$def_project_id}
@@ -81,6 +83,8 @@ else
 
     if [ -n "$OPT_REGION" ]; then
         region="$OPT_REGION"
+    elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_region" ]; then
+        region="$def_region"
     else
         read -p "Enter Region [${def_region}]: " region
         region=${region:-$def_region}
@@ -122,6 +126,17 @@ if ! gcloud storage buckets describe "gs://${foundation_state_bucket}" >/dev/nul
 fi
 
 echo "Initializing Terraform..."
+
+# ADC fallback: use gcloud access token if Application Default Credentials not available
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+    fi
+fi
+
 terraform init -backend-config="bucket=${foundation_state_bucket}"
 
 echo "Validating Terraform configuration..."

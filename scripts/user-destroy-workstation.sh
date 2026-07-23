@@ -84,12 +84,16 @@ if [ -z "$workstation_name" ]; then
         ((i++))
     done
 
-    read -p "Enter selection: " ws_selection
-    if ! [[ "$ws_selection" =~ ^[0-9]+$ ]] || [ "$ws_selection" -lt 1 ] || [ "$ws_selection" -gt "${#dirs[@]}" ]; then
-        echo "Invalid selection."
-        exit 1
+    if [ -n "$AUTO_APPROVE" ] && [ ${#dirs[@]} -eq 1 ]; then
+        workstation_name=$(basename "${dirs[0]}")
+    else
+        read -p "Enter selection: " ws_selection
+        if ! [[ "$ws_selection" =~ ^[0-9]+$ ]] || [ "$ws_selection" -lt 1 ] || [ "$ws_selection" -gt "${#dirs[@]}" ]; then
+            echo "Invalid selection."
+            exit 1
+        fi
+        workstation_name=$(basename "${dirs[$((ws_selection-1))]}")
     fi
-    workstation_name=$(basename "${dirs[$((ws_selection-1))]}")
 fi
 
 ws_dir="${active_ws_dir}/${workstation_name}"
@@ -113,8 +117,12 @@ if [ -z "${project_id:-}" ]; then
     if [ -z "$def_project_id" ]; then
         def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
     fi
-    read -p "Enter GCP Project ID [${def_project_id}]: " project_id
-    project_id=${project_id:-$def_project_id}
+    if [ -n "$AUTO_APPROVE" ] && [ -n "$def_project_id" ]; then
+        project_id="$def_project_id"
+    else
+        read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+        project_id=${project_id:-$def_project_id}
+    fi
 fi
 
 ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
@@ -130,6 +138,17 @@ if [ ! -d ".terraform" ]; then
         fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
+
+# ADC fallback: use gcloud access token if Application Default Credentials not available
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+    fi
+fi
+
             terraform init -backend-config="bucket=${ws_state_bucket}"
         else
             echo "Cannot destroy without state. Exiting."

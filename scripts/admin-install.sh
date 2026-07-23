@@ -67,6 +67,8 @@ if [ ! -f "terraform.tfvars" ]; then
     echo "No terraform.tfvars found. Let's create one..."
     if [ -n "$OPT_PROJECT" ]; then
         project_id="$OPT_PROJECT"
+    elif [ -n "$AUTO_APPROVE" ] && [ -n "$default_project" ]; then
+        project_id="$default_project"
     else
         read -rp "Enter target project ID [${default_project}]: " project_id
         project_id="${project_id:-$default_project}"
@@ -74,6 +76,8 @@ if [ ! -f "terraform.tfvars" ]; then
 
     if [ -n "$OPT_REGION" ]; then
         region="$OPT_REGION"
+    elif [ -n "$AUTO_APPROVE" ]; then
+        region="europe-west2"
     else
         read -rp "Enter Region (default: europe-west2): " region
         region=${region:-europe-west2}
@@ -83,7 +87,9 @@ if [ ! -f "terraform.tfvars" ]; then
         workstation_user="$OPT_USER"
     else
         default_user="${full_user_email}"
-        if [ -n "$default_user" ]; then
+        if [ -n "$AUTO_APPROVE" ] && [ -n "$default_user" ]; then
+            workstation_user="$default_user"
+        elif [ -n "$default_user" ]; then
             read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
             workstation_user="${workstation_user:-$default_user}"
         else
@@ -104,6 +110,8 @@ else
     target_default="${existing_project:-$default_project}"
     if [ -n "$OPT_PROJECT" ]; then
         project_id="$OPT_PROJECT"
+    elif [ -n "$AUTO_APPROVE" ] && [ -n "$target_default" ]; then
+        project_id="$target_default"
     else
         read -rp "Enter target project ID [${target_default}]: " project_id
         project_id="${project_id:-$target_default}"
@@ -125,7 +133,9 @@ else
             workstation_user="$OPT_USER"
         else
             default_user="${full_user_email}"
-            if [ -n "$default_user" ]; then
+            if [ -n "$AUTO_APPROVE" ] && [ -n "$default_user" ]; then
+                workstation_user="$default_user"
+            elif [ -n "$default_user" ]; then
                 read -rp "Enter Workstation User Email [${default_user}]: " workstation_user
                 workstation_user="${workstation_user:-$default_user}"
             else
@@ -187,6 +197,17 @@ else
 fi
 
 echo "Initializing Terraform..."
+
+# ADC fallback: use gcloud access token if Application Default Credentials not available
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+    fi
+fi
+
 terraform init -backend-config="bucket=${state_bucket}"
 
 echo "Validating Terraform configuration..."

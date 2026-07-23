@@ -55,8 +55,12 @@ if [ ! -d ".terraform" ]; then
         if [ -z "$def_project_id" ]; then
             def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
         fi
-        read -p "Enter GCP Project ID [${def_project_id}]: " project_id
-        project_id=${project_id:-$def_project_id}
+        if [ -n "$AUTO_APPROVE" ] && [ -n "$def_project_id" ]; then
+            project_id="$def_project_id"
+        else
+            read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+            project_id=${project_id:-$def_project_id}
+        fi
     fi
     state_bucket="${project_id}-tfstate"
     if gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
@@ -68,6 +72,17 @@ if [ ! -d ".terraform" ]; then
         fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
+
+# ADC fallback: use gcloud access token if Application Default Credentials not available
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+    fi
+fi
+
             terraform init -backend-config="bucket=${state_bucket}"
         else
             echo "Cannot destroy without state. Exiting."

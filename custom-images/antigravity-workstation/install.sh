@@ -77,7 +77,9 @@ fi
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
 else
-    if [ -n "${def_project_id}" ]; then
+    if [ "$AUTO_APPROVE" = true ] && [ -n "${def_project_id}" ]; then
+        project_id="${def_project_id}"
+    elif [ -n "${def_project_id}" ]; then
         read -rp "Enter GCP Project ID [${def_project_id}]: " project_id
         project_id="${project_id:-$def_project_id}"
     else
@@ -102,6 +104,8 @@ fi
 def_region="${def_region:-europe-west2}"
 if [ -n "$OPT_REGION" ]; then
     region="$OPT_REGION"
+elif [ "$AUTO_APPROVE" = true ] && [ -n "${def_region}" ]; then
+    region="${def_region}"
 else
     read -rp "Enter Region [${def_region}]: " region
     region="${region:-$def_region}"
@@ -215,6 +219,8 @@ if [ "$SKIP_CICD" = false ]; then
 
     if [ -n "$OPT_GITHUB_APP_ID" ]; then
         github_app_installation_id="$OPT_GITHUB_APP_ID"
+    elif [ "$AUTO_APPROVE" = true ]; then
+        github_app_installation_id=""
     else
         read -rp "Enter GitHub App Installation ID: " github_app_installation_id
     fi
@@ -226,6 +232,8 @@ if [ "$SKIP_CICD" = false ]; then
     detected_repo_url=$(git remote get-url origin 2>/dev/null || echo "")
     if [ -n "$OPT_GITHUB_REPO" ]; then
         github_repository_url="$OPT_GITHUB_REPO"
+    elif [ "$AUTO_APPROVE" = true ] && [ -n "${detected_repo_url}" ]; then
+        github_repository_url="${detected_repo_url}"
     else
         if [ -n "${detected_repo_url}" ]; then
             read -rp "Enter GitHub Repository URL [${detected_repo_url}]: " github_repository_url
@@ -242,6 +250,8 @@ if [ "$SKIP_CICD" = false ]; then
 
     if [ -n "$OPT_GITHUB_BRANCH" ]; then
         github_branch="$OPT_GITHUB_BRANCH"
+    elif [ "$AUTO_APPROVE" = true ]; then
+        github_branch="main"
     else
         read -rp "Enter branch to trigger builds on [main]: " github_branch
         github_branch="${github_branch:-main}"
