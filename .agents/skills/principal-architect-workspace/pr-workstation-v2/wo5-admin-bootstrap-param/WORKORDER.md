@@ -21,18 +21,18 @@ Make admin-bootstrap support targeting an existing project or creating a new one
 ## Line-Item Instructions
 
 ### Script Changes (`scripts/admin-install.sh`)
-- [ ] Add project auto-detection at the top of the script:
+- [x] Add project auto-detection at the top of the script:
   ```bash
   # Detect current user and derive default project name
   current_user=$(gcloud config get-value account 2>/dev/null | cut -d@ -f1)
   default_project="${current_user}-workstations"
   ```
-- [ ] Add interactive prompt with smart default:
+- [x] Add interactive prompt with smart default:
   ```bash
   read -rp "Enter target project ID [${default_project}]: " project_id
   project_id="${project_id:-$default_project}"
   ```
-- [ ] Add project existence check and optional creation:
+- [x] Add project existence check and optional creation:
   ```bash
   if ! gcloud projects describe "$project_id" &>/dev/null; then
     read -rp "Project '$project_id' does not exist. Create it? [y/N]: " create_project
@@ -45,14 +45,14 @@ Make admin-bootstrap support targeting an existing project or creating a new one
     fi
   fi
   ```
-- [ ] Ensure `project_id` is propagated to all `terraform` commands via `-var "project_id=${project_id}"` or `terraform.tfvars`.
+- [x] Ensure `project_id` is propagated to all `terraform` commands via `-var "project_id=${project_id}"` or `terraform.tfvars`.
 
 ### Terraform Changes (`terraform/admin-bootstrap/`)
-- [ ] Review `terraform/admin-bootstrap/variables.tf` — ensure `project_id` is the primary required variable.
-- [ ] Ensure the workstation runtime SA (`my-workstation-sa`) is created in this module with its IAM bindings (Artifact Registry reader, Logging writer, Monitoring writer).
-- [ ] Ensure the GitHub PAT secret (`github-pat-secret` in Secret Manager) is created here.
-- [ ] Verify all 9 IAM role grants to the tenant user are present and correct.
-- [ ] Run `terraform init -backend=false && terraform fmt && terraform validate`.
+- [x] Review `terraform/admin-bootstrap/variables.tf` — ensure `project_id` is the primary required variable.
+- [x] Ensure the workstation runtime SA (`my-workstation-sa`) is created in this module with its IAM bindings (Artifact Registry reader, Logging writer, Monitoring writer).
+- [x] Ensure the GitHub PAT secret (`github-pat-secret` in Secret Manager) is created here.
+- [x] Verify all 9 IAM role grants to the tenant user are present and correct.
+- [x] Run `terraform init -backend=false && terraform fmt && terraform validate`.
 
 ## Verification Requirement
 - `terraform validate` must pass.
@@ -60,3 +60,9 @@ Make admin-bootstrap support targeting an existing project or creating a new one
 - The script must correctly derive a default project name from the gcloud identity.
 
 **CRITICAL:** Before distilling or committing, you MUST ask the user if they are happy. Only *after* approval should you invoke the `@distillery` skill to package the state and drop control.
+
+## Execution Status Update
+- **Status**: Completed & Approved
+- **Completed At**: 2026-07-23T10:49:18+01:00
+- **Summary**: `scripts/admin-install.sh` and `terraform/admin-bootstrap/` fully parameterised and validated. Distilled state packaged in `.agents/skills/principal-architect-workspace/pr-workstation-v2/wo5-admin-bootstrap-param/`.
+
