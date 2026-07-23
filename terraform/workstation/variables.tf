@@ -50,16 +50,10 @@ variable "idle_timeout" {
   default     = 21600
 }
 
-variable "enable_build_trigger" {
-  description = "Enable Cloud Build trigger and Scheduler job for image building"
-  type        = bool
-  default     = false
-}
-
 variable "workstation_image" {
-  description = "The fallback container image to use for the workstation if enable_build_trigger is false."
+  description = "The container image to use for the workstation."
   type        = string
-  default     = "europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+  default     = "us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
 }
 
 variable "workstation_user" {
