@@ -130,8 +130,12 @@ if [ "$SKIP_CICD" = false ]; then
 fi
 
 if [ "$AUTO_APPROVE" = false ]; then
-    read -rp "Proceed with image build and configuration? [y/N]: " confirm
-    if [[ ! "$confirm" =~ ^[Yy]$ ]]; then
+    if [ "$SKIP_CICD" = true ]; then
+        read -rp "Proceed with image build? [Y/n]: " confirm
+    else
+        read -rp "Proceed with image build and CI/CD setup? [Y/n]: " confirm
+    fi
+    if [[ "${confirm:-Y}" =~ ^[Nn]$ ]]; then
         echo "Aborted."
         exit 0
     fi
