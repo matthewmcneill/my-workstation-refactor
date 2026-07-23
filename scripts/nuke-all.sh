@@ -12,16 +12,35 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  -y, --auto-approve   Skip interactive confirmation prompts"
+    echo "  --dry-run            Validate without mutating (plan instead of apply, skip destructive commands)"
+    echo "  --project <ID>       GCP Project ID"
+    echo "  --delete-state       Delete Terraform state buckets and local directories"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0"
+    echo ""
+    echo "  # Fully automated (keep state buckets)"
+    echo "  $0 -y --project my-project-id"
+    echo ""
+    echo "  # Fully automated (delete state buckets)"
+    echo "  $0 -y --delete-state --project my-project-id"
     echo ""
 }
 
 AUTO_APPROVE=""
 SKIP_CONFIRM=false
+DRY_RUN=false
+OPT_PROJECT=""
+OPT_DELETE_STATE=false
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         -y|--auto-approve) AUTO_APPROVE="--auto-approve"; SKIP_CONFIRM=true ;;
+        --dry-run) DRY_RUN=true ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --delete-state) OPT_DELETE_STATE=true ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -50,6 +69,21 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Build flags for child scripts
+FORWARD_ARGS=()
+if [ -n "$AUTO_APPROVE" ]; then
+    FORWARD_ARGS+=("$AUTO_APPROVE")
+fi
+if [ -n "$OPT_PROJECT" ]; then
+    FORWARD_ARGS+=("--project" "$OPT_PROJECT")
+fi
+if [ "$OPT_DELETE_STATE" = true ]; then
+    FORWARD_ARGS+=("--delete-state")
+fi
+if [ "$DRY_RUN" = true ]; then
+    FORWARD_ARGS+=("--dry-run")
+fi
+
 # Phase 1: Destroy all active workstations
 echo ""
 echo "=== Step 1: Destroying Active Workstations ==="
@@ -59,7 +93,7 @@ if [ -d "$ACTIVE_WS_DIR" ]; then
         if [ -d "$ws_path" ]; then
             ws_name=$(basename "$ws_path")
             echo "Destroying workstation: ${ws_name}..."
-            "${SCRIPT_DIR}/user-destroy-workstation.sh" $AUTO_APPROVE "${ws_name}" || echo "Warning: Failed to destroy ${ws_name} or already destroyed."
+            "${SCRIPT_DIR}/user-destroy-workstation.sh" "${FORWARD_ARGS[@]}" "${ws_name}" || echo "Warning: Failed to destroy ${ws_name} or already destroyed."
         fi
     done
 else
@@ -70,7 +104,7 @@ fi
 echo ""
 echo "=== Step 2: Destroying User Foundation ==="
 if [ -f "${SCRIPT_DIR}/user-foundation-uninstall.sh" ]; then
-    "${SCRIPT_DIR}/user-foundation-uninstall.sh" $AUTO_APPROVE || echo "Warning: User Foundation teardown encountered errors or was not initialized."
+    "${SCRIPT_DIR}/user-foundation-uninstall.sh" "${FORWARD_ARGS[@]}" || echo "Warning: User Foundation teardown encountered errors or was not initialized."
 else
     echo "user-foundation-uninstall.sh not found, skipping."
 fi
@@ -79,7 +113,7 @@ fi
 echo ""
 echo "=== Step 3: Destroying Admin Bootstrap ==="
 if [ -f "${SCRIPT_DIR}/admin-uninstall.sh" ]; then
-    "${SCRIPT_DIR}/admin-uninstall.sh" $AUTO_APPROVE || echo "Warning: Admin Bootstrap teardown encountered errors or was not initialized."
+    "${SCRIPT_DIR}/admin-uninstall.sh" "${FORWARD_ARGS[@]}" || echo "Warning: Admin Bootstrap teardown encountered errors or was not initialized."
 else
     echo "admin-uninstall.sh not found, skipping."
 fi

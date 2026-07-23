@@ -8,17 +8,36 @@ show_help() {
     echo ""
     echo "Options:"
     echo "  -h, --help           Show this help message"
-    echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  --auto-approve       Skip interactive approval during terraform destroy"
+    echo "  --dry-run            Validate without mutating (plan instead of apply, skip destructive commands)"
+    echo "  --project <ID>       GCP Project ID"
+    echo "  --delete-state       Delete Terraform state bucket and local directory after destroy"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode"
+    echo "  $0 my-workstation"
+    echo ""
+    echo "  # Fully automated (keep state bucket)"
+    echo "  $0 --auto-approve --project my-project-id my-workstation"
+    echo ""
+    echo "  # Fully automated (delete state bucket)"
+    echo "  $0 --auto-approve --delete-state --project my-project-id my-workstation"
     echo ""
 }
 
 AUTO_APPROVE=""
+DRY_RUN=false
+OPT_PROJECT=""
+OPT_DELETE_STATE=false
 workstation_name=""
 
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --dry-run) DRY_RUN=true ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --delete-state) OPT_DELETE_STATE=true ;;
         -*) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
         *)
             if [ -z "$workstation_name" ]; then
@@ -82,10 +101,14 @@ fi
 
 cd "$ws_dir"
 
-# Determine project_id from tfvars or prompt
-if [ -f "terraform.tfvars" ]; then
+# Determine project_id from CLI opt, tfvars or prompt
+if [ -n "$OPT_PROJECT" ]; then
+    project_id="$OPT_PROJECT"
+elif [ -f "terraform.tfvars" ]; then
     project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
-else
+fi
+
+if [ -z "${project_id:-}" ]; then
     def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
     if [ -z "$def_project_id" ]; then
         def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
@@ -100,7 +123,11 @@ ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
 if [ ! -d ".terraform" ]; then
     if gcloud storage buckets describe "gs://${ws_state_bucket}" >/dev/null 2>&1; then
         echo "📦 State found in gs://${ws_state_bucket} but local .terraform/ is missing."
-        read -p "Re-sync state from GCS? [Y/n]: " resync
+        if [ -n "$AUTO_APPROVE" ]; then
+            resync="Y"
+        else
+            read -p "Re-sync state from GCS? [Y/n]: " resync
+        fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
             terraform init -backend-config="bucket=${ws_state_bucket}"
@@ -118,17 +145,34 @@ else
 fi
 
 echo "Destroying Terraform..."
-# shellcheck disable=SC2086
-terraform destroy $AUTO_APPROVE
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] terraform plan -destroy (instead of destroy):"
+    terraform plan -destroy -input=false
+else
+    # shellcheck disable=SC2086
+    terraform destroy $AUTO_APPROVE
+fi
 
 if [ -n "$project_id" ]; then
-    read -p "Do you want to delete the state bucket gs://${ws_state_bucket} and local directory? (y/N) " del_state
+    if [ "$OPT_DELETE_STATE" = true ]; then
+        del_state="Y"
+    elif [ -n "$AUTO_APPROVE" ]; then
+        del_state="N"
+    else
+        read -p "Do you want to delete the state bucket gs://${ws_state_bucket} and local directory? (y/N) " del_state
+    fi
+
     if [[ "$del_state" =~ ^[Yy]$ ]]; then
-        echo "Deleting bucket gs://${ws_state_bucket}..."
-        gcloud storage rm -r "gs://${ws_state_bucket}" || true
-        echo "Deleting local directory..."
-        cd ..
-        rm -rf "${workstation_name}"
-        echo "Deleted."
+        if [ "$DRY_RUN" = true ]; then
+            echo "[DRY-RUN] Would run: gcloud storage rm -r gs://${ws_state_bucket}"
+            echo "[DRY-RUN] Would delete local directory ${workstation_name}"
+        else
+            echo "Deleting bucket gs://${ws_state_bucket}..."
+            gcloud storage rm -r "gs://${ws_state_bucket}" || true
+            echo "Deleting local directory..."
+            cd ..
+            rm -rf "${workstation_name}"
+            echo "Deleted."
+        fi
     fi
 fi

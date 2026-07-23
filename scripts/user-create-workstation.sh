@@ -9,18 +9,46 @@ show_help() {
     echo "Options:"
     echo "  -h, --help                    Show this help message"
     echo "  --auto-approve                Skip interactive approval during terraform apply"
+    echo "  --dry-run                    Validate without mutating (plan instead of apply, skip destructive commands)"
+    echo "  --name <DISPLAY_NAME>         Workstation display name (e.g. 'CE Dev')"
+    echo "  --id <ID>                     Workstation ID (default: auto-derived from name)"
+    echo "  --project <PROJECT_ID>        GCP Project ID (default: auto-detect)"
+    echo "  --region <REGION>             GCP Region (default: auto-detect or europe-west2)"
+    echo "  --image <IMAGE_URI>           Full container image URI (skips image selection menu)"
+    echo "  --user <EMAIL>                Workstation user email (default: gcloud account)"
     echo "  --cluster-name <NAME>         Override workstation cluster name (default: auto-detect or my-workstation-cluster)"
     echo "  --registry-name <NAME>        Override Artifact Registry name (default: auto-detect or my-workstation-image)"
+    echo ""
+    echo "Examples:"
+    echo "  # Interactive mode (prompts for everything)"
+    echo "  $0"
+    echo ""
+    echo "  # Fully automated"
+    echo "  $0 --name 'CE Dev' --image europe-west2-docker.pkg.dev/my-project/my-workstation-image/ce-workstation --auto-approve"
     echo ""
 }
 
 AUTO_APPROVE=""
+DRY_RUN=false
 OPT_CLUSTER_NAME=""
 OPT_REGISTRY_NAME=""
+OPT_NAME=""
+OPT_ID=""
+OPT_PROJECT=""
+OPT_REGION=""
+OPT_IMAGE=""
+OPT_USER=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --dry-run) DRY_RUN=true ;;
+        --name) OPT_NAME="$2"; shift ;;
+        --id) OPT_ID="$2"; shift ;;
+        --project) OPT_PROJECT="$2"; shift ;;
+        --region) OPT_REGION="$2"; shift ;;
+        --image) OPT_IMAGE="$2"; shift ;;
+        --user) OPT_USER="$2"; shift ;;
         --cluster-name) OPT_CLUSTER_NAME="$2"; shift ;;
         --registry-name) OPT_REGISTRY_NAME="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
@@ -44,7 +72,11 @@ command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud is required."; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
 
-read -p "Enter workstation display name (e.g. My Code OSS): " display_name
+if [ -n "$OPT_NAME" ]; then
+    display_name="$OPT_NAME"
+else
+    read -p "Enter workstation display name (e.g. My Code OSS): " display_name
+fi
 if [ -z "${display_name}" ]; then
     echo "Error: Display name is required."
     exit 1
@@ -52,8 +84,12 @@ fi
 
 # Derive workstation ID: lowercase, spaces/underscores to hyphens, strip invalid chars, truncate
 derived_id=$(echo "$display_name" | tr '[:upper:]' '[:lower:]' | tr ' _' '-' | sed 's/[^a-z0-9-]//g' | sed 's/--*/-/g' | sed 's/^-//;s/-$//' | cut -c1-20)
-read -p "Enter workstation ID [${derived_id}]: " workstation_name
-workstation_name=${workstation_name:-$derived_id}
+if [ -n "$OPT_ID" ]; then
+    workstation_name="$OPT_ID"
+else
+    read -p "Enter workstation ID [${derived_id}]: " workstation_name
+    workstation_name=${workstation_name:-$derived_id}
+fi
 
 if [[ ! "${workstation_name}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || [ "${#workstation_name}" -gt 20 ] || [ -z "${workstation_name}" ]; then
     echo "Error: Workstation ID must be lowercase alphanumeric with hyphens, max 20 characters."
@@ -73,15 +109,23 @@ else
     def_region="europe-west2"
 fi
 
-read -p "Enter GCP Project ID [${def_project_id}]: " project_id
-project_id=${project_id:-$def_project_id}
+if [ -n "$OPT_PROJECT" ]; then
+    project_id="$OPT_PROJECT"
+else
+    read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+    project_id=${project_id:-$def_project_id}
+fi
 if [ -z "${project_id}" ]; then
     echo "❌ Error: Project ID is required. Set one with: gcloud config set project <PROJECT_ID>"
     exit 1
 fi
 
-read -p "Enter Region [${def_region}]: " region
-region=${region:-$def_region}
+if [ -n "$OPT_REGION" ]; then
+    region="$OPT_REGION"
+else
+    read -p "Enter Region [${def_region}]: " region
+    region=${region:-$def_region}
+fi
 
 # Re-sync foundation state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
 foundation_dir="$(dirname "$0")/../terraform/user-foundation"
@@ -89,7 +133,11 @@ foundation_bucket="${project_id}-foundation-tfstate"
 if [ ! -d "$foundation_dir/.terraform" ]; then
     if gcloud storage buckets describe "gs://${foundation_bucket}" >/dev/null 2>&1; then
         echo "📦 Foundation state found in gs://${foundation_bucket} but local .terraform/ is missing."
-        read -p "Re-sync foundation state from GCS? [Y/n]: " resync
+        if [ -n "$AUTO_APPROVE" ]; then
+            resync="Y"
+        else
+            read -p "Re-sync foundation state from GCS? [Y/n]: " resync
+        fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing foundation terraform..."
             (cd "$foundation_dir" && terraform init -backend-config="bucket=${foundation_bucket}" -input=false >/dev/null 2>&1) \
@@ -131,23 +179,28 @@ for img in "${custom_images[@]}"; do
     MENU_IMAGES+=("$img")
 done
 
-echo "Select an image:"
-i=1
-for img in "${MENU_IMAGES[@]}"; do
-    echo "$i) $img"
-    ((i++))
-done
+if [ -n "$OPT_IMAGE" ]; then
+    selected_image="$OPT_IMAGE"
+    echo "Using image: ${selected_image}"
+else
+    echo "Select an image:"
+    i=1
+    for img in "${MENU_IMAGES[@]}"; do
+        echo "$i) $img"
+        ((i++))
+    done
 
-read -p "Enter selection [1]: " img_selection
-img_selection=${img_selection:-1}
+    read -p "Enter selection [1]: " img_selection
+    img_selection=${img_selection:-1}
 
-if ! [[ "$img_selection" =~ ^[0-9]+$ ]] || [ "$img_selection" -lt 1 ] || [ "$img_selection" -gt "${#MENU_IMAGES[@]}" ]; then
-    echo "Invalid selection."
-    exit 1
+    if ! [[ "$img_selection" =~ ^[0-9]+$ ]] || [ "$img_selection" -lt 1 ] || [ "$img_selection" -gt "${#MENU_IMAGES[@]}" ]; then
+        echo "Invalid selection."
+        exit 1
+    fi
+
+    selected_image="${MENU_IMAGES[$((img_selection-1))]}"
+    echo "Selected image: ${selected_image}"
 fi
-
-selected_image="${MENU_IMAGES[$((img_selection-1))]}"
-echo "Selected image: ${selected_image}"
 
 # Docker Label Extraction
 port=80
@@ -182,12 +235,16 @@ if [[ ! "${selected_image}" == *"us-central1-docker.pkg.dev/cloud-workstations-i
     if [ -n "$extracted_disk" ]; then disk_size="$extracted_disk"; fi
 fi
 
-default_user=$(gcloud config get-value account 2>/dev/null || echo "")
-if [ -n "$default_user" ]; then
-    read -p "Enter Workstation User Email [${default_user}]: " workstation_user
-    workstation_user="${workstation_user:-$default_user}"
+if [ -n "$OPT_USER" ]; then
+    workstation_user="$OPT_USER"
 else
-    read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+    default_user=$(gcloud config get-value account 2>/dev/null || echo "")
+    if [ -n "$default_user" ]; then
+        read -p "Enter Workstation User Email [${default_user}]: " workstation_user
+        workstation_user="${workstation_user:-$default_user}"
+    else
+        read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+    fi
 fi
 validate_argolis_email "$workstation_user"
 
@@ -252,8 +309,12 @@ EOF
 ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
 echo "Checking if Terraform state bucket gs://${ws_state_bucket} exists..."
 if ! gcloud storage buckets describe "gs://${ws_state_bucket}" >/dev/null 2>&1; then
-    echo "Creating workstation state bucket gs://${ws_state_bucket}..."
-    gcloud storage buckets create "gs://${ws_state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud storage buckets create gs://${ws_state_bucket} --project=${project_id} --location=${region} --uniform-bucket-level-access"
+    else
+        echo "Creating workstation state bucket gs://${ws_state_bucket}..."
+        gcloud storage buckets create "gs://${ws_state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    fi
 fi
 
 cat <<EOF > backend.tf
@@ -280,8 +341,13 @@ echo "Initializing Terraform..."
 terraform init -backend-config="bucket=${ws_state_bucket}"
 
 echo "Applying Terraform..."
-# shellcheck disable=SC2086
-terraform apply $AUTO_APPROVE
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] terraform plan (instead of apply):"
+    terraform plan -input=false
+else
+    # shellcheck disable=SC2086
+    terraform apply $AUTO_APPROVE
+fi
 echo ""
 echo "✅ Workstation Created!"
 echo ""

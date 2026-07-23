@@ -9,6 +9,7 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  --dry-run            Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <ID>       GCP Project ID"
     echo "  --region <REGION>    GCP Region (default: europe-west2)"
     echo ""
@@ -22,12 +23,14 @@ show_help() {
 }
 
 AUTO_APPROVE=""
+DRY_RUN=false
 OPT_PROJECT=""
 OPT_REGION=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --dry-run) DRY_RUN=true ;;
         --project) OPT_PROJECT="$2"; shift ;;
         --region) OPT_REGION="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
@@ -93,17 +96,29 @@ fi
 project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
 region=$(grep '^region' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
 
-echo "Setting active gcloud project to ${project_id}..."
-gcloud config set project "${project_id}"
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Would run: gcloud config set project ${project_id}"
+else
+    echo "Setting active gcloud project to ${project_id}..."
+    gcloud config set project "${project_id}"
+fi
 
-echo "Enabling GCP APIs required for User Foundation..."
-gcloud services enable iam.googleapis.com artifactregistry.googleapis.com workstations.googleapis.com storage.googleapis.com compute.googleapis.com --project="${project_id}"
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Would run: gcloud services enable iam.googleapis.com artifactregistry.googleapis.com workstations.googleapis.com storage.googleapis.com compute.googleapis.com --project=${project_id}"
+else
+    echo "Enabling GCP APIs required for User Foundation..."
+    gcloud services enable iam.googleapis.com artifactregistry.googleapis.com workstations.googleapis.com storage.googleapis.com compute.googleapis.com --project="${project_id}"
+fi
 
 foundation_state_bucket="${project_id}-foundation-tfstate"
 echo "Checking if Terraform state bucket gs://${foundation_state_bucket} exists..."
 if ! gcloud storage buckets describe "gs://${foundation_state_bucket}" >/dev/null 2>&1; then
-    echo "Creating foundation state bucket gs://${foundation_state_bucket}..."
-    gcloud storage buckets create "gs://${foundation_state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud storage buckets create gs://${foundation_state_bucket} --project=${project_id} --location=${region} --uniform-bucket-level-access"
+    else
+        echo "Creating foundation state bucket gs://${foundation_state_bucket}..."
+        gcloud storage buckets create "gs://${foundation_state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    fi
 fi
 
 echo "Initializing Terraform..."
@@ -113,5 +128,10 @@ echo "Validating Terraform configuration..."
 terraform validate
 
 echo "Applying Terraform (User Foundation Phase)..."
-terraform apply $AUTO_APPROVE
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] terraform plan (instead of apply):"
+    terraform plan -input=false
+else
+    terraform apply $AUTO_APPROVE
+fi
 

@@ -11,6 +11,7 @@ show_help() {
     echo "  -h, --help               Show this help message"
     echo "  --skip-cicd              Build image only, skip CI/CD automation setup"
     echo "  --auto-approve           Skip interactive confirmation prompts"
+    echo "  --dry-run                Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <PROJECT_ID>   GCP Project ID (default: auto-detect)"
     echo "  --region <REGION>        GCP Region (default: auto-detect or europe-west2)"
     echo "  --github-app-id <ID>     GitHub App Installation ID (required for CI/CD setup)"
@@ -31,6 +32,7 @@ show_help() {
 
 SKIP_CICD=false
 AUTO_APPROVE=false
+DRY_RUN=false
 OPT_PROJECT=""
 OPT_REGION=""
 OPT_GITHUB_APP_ID=""
@@ -42,6 +44,7 @@ while [[ "$#" -gt 0 ]]; do
         -h|--help) show_help; exit 0 ;;
         --skip-cicd) SKIP_CICD=true ;;
         --auto-approve) AUTO_APPROVE=true ;;
+        --dry-run) DRY_RUN=true ;;
         --project) OPT_PROJECT="$2"; shift ;;
         --region) OPT_REGION="$2"; shift ;;
         --github-app-id) OPT_GITHUB_APP_ID="$2"; shift ;;
@@ -184,13 +187,17 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
 SHORT_SHA=$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "manual")
 
-echo "Building Antigravity Workstation image..."
-gcloud builds submit "${REPO_ROOT}" \
-  --config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
-  --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
-  --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
-  --project="${project_id}" \
-  --region="${region}"
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Would run: gcloud builds submit ${REPO_ROOT} --config=custom-images/antigravity-workstation/image/cloudbuild.yaml --substitutions=_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA} --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --project=${project_id} --region=${region}"
+else
+    echo "Building Antigravity Workstation image..."
+    gcloud builds submit "${REPO_ROOT}" \
+      --config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
+      --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
+      --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+      --project="${project_id}" \
+      --region="${region}"
+fi
 
 echo "Verifying image in Artifact Registry..."
 gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
@@ -244,58 +251,74 @@ if [ "$SKIP_CICD" = false ]; then
     if gcloud builds connections describe "${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
         echo "GitHub connection '${CONNECTION_NAME}' already exists, skipping."
     else
-        echo "Creating GitHub connection..."
-        gcloud builds connections create github "${CONNECTION_NAME}" \
-          --region="${region}" \
-          --app-installation-id="${github_app_installation_id}" \
-          --pat-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
-          --project="${project_id}"
+        if [ "$DRY_RUN" = true ]; then
+            echo "[DRY-RUN] Would run: gcloud builds connections create github ${CONNECTION_NAME} --region=${region} --app-installation-id=${github_app_installation_id} --pat-secret-version=projects/${project_id}/secrets/github-pat-secret/versions/latest --project=${project_id}"
+        else
+            echo "Creating GitHub connection..."
+            gcloud builds connections create github "${CONNECTION_NAME}" \
+              --region="${region}" \
+              --app-installation-id="${github_app_installation_id}" \
+              --pat-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
+              --project="${project_id}"
+        fi
     fi
 
     REPO_LINK_NAME="antigravity-workstation-repo"
     if gcloud builds repositories describe "${REPO_LINK_NAME}" --connection="${CONNECTION_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
         echo "Repository link '${REPO_LINK_NAME}' already exists, skipping."
     else
-        echo "Linking GitHub repository..."
-        gcloud builds repositories create "${REPO_LINK_NAME}" \
-          --connection="${CONNECTION_NAME}" \
-          --region="${region}" \
-          --remote-uri="${github_repository_url}" \
-          --project="${project_id}"
+        if [ "$DRY_RUN" = true ]; then
+            echo "[DRY-RUN] Would run: gcloud builds repositories create ${REPO_LINK_NAME} --connection=${CONNECTION_NAME} --region=${region} --remote-uri=${github_repository_url} --project=${project_id}"
+        else
+            echo "Linking GitHub repository..."
+            gcloud builds repositories create "${REPO_LINK_NAME}" \
+              --connection="${CONNECTION_NAME}" \
+              --region="${region}" \
+              --remote-uri="${github_repository_url}" \
+              --project="${project_id}"
+        fi
     fi
 
     TRIGGER_NAME="antigravity-workstation-build"
     if gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" &>/dev/null; then
         echo "Build trigger '${TRIGGER_NAME}' already exists, skipping."
     else
-        echo "Creating Cloud Build trigger..."
-        gcloud builds triggers create github "${TRIGGER_NAME}" \
-          --region="${region}" \
-          --repository="projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME}" \
-          --branch-pattern="^${github_branch}$" \
-          --build-config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
-          --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
-          --substitutions="_IMAGE_NAME=${IMAGE_URI}" \
-          --project="${project_id}"
+        if [ "$DRY_RUN" = true ]; then
+            echo "[DRY-RUN] Would run: gcloud builds triggers create github ${TRIGGER_NAME} --region=${region} --repository=projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME} --branch-pattern=^${github_branch}$ --build-config=custom-images/antigravity-workstation/image/cloudbuild.yaml --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --substitutions=_IMAGE_NAME=${IMAGE_URI} --project=${project_id}"
+        else
+            echo "Creating Cloud Build trigger..."
+            gcloud builds triggers create github "${TRIGGER_NAME}" \
+              --region="${region}" \
+              --repository="projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME}" \
+              --branch-pattern="^${github_branch}$" \
+              --build-config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
+              --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+              --substitutions="_IMAGE_NAME=${IMAGE_URI}" \
+              --project="${project_id}"
+        fi
     fi
 
     SCHEDULER_NAME="antigravity-workstation-weekly-build"
 
-    TRIGGER_ID=$(gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" --format="value(id)")
+    TRIGGER_ID=$(gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" --format="value(id)" 2>/dev/null || echo "dry-run-trigger-id")
 
     if gcloud scheduler jobs describe "${SCHEDULER_NAME}" --location="${region}" --project="${project_id}" &>/dev/null; then
         echo "Scheduler job '${SCHEDULER_NAME}' already exists, skipping."
     else
-        echo "Creating weekly build scheduler..."
-        gcloud scheduler jobs create http "${SCHEDULER_NAME}" \
-          --schedule="0 0 * * 0" \
-          --time-zone="Etc/UTC" \
-          --uri="https://cloudbuild.googleapis.com/v1/projects/${project_id}/locations/${region}/triggers/${TRIGGER_ID}:run" \
-          --http-method="POST" \
-          --message-body="{\"source\":{\"branchName\":\"${github_branch}\"}}" \
-          --oauth-service-account-email="my-workstation-scheduler-sa@${project_id}.iam.gserviceaccount.com" \
-          --location="${region}" \
-          --project="${project_id}"
+        if [ "$DRY_RUN" = true ]; then
+            echo "[DRY-RUN] Would run: gcloud scheduler jobs create http ${SCHEDULER_NAME} --schedule=0 0 * * 0 --time-zone=Etc/UTC --uri=https://cloudbuild.googleapis.com/v1/projects/${project_id}/locations/${region}/triggers/${TRIGGER_ID}:run --http-method=POST --message-body={\"source\":{\"branchName\":\"${github_branch}\"}} --oauth-service-account-email=my-workstation-scheduler-sa@${project_id}.iam.gserviceaccount.com --location=${region} --project=${project_id}"
+        else
+            echo "Creating weekly build scheduler..."
+            gcloud scheduler jobs create http "${SCHEDULER_NAME}" \
+              --schedule="0 0 * * 0" \
+              --time-zone="Etc/UTC" \
+              --uri="https://cloudbuild.googleapis.com/v1/projects/${project_id}/locations/${region}/triggers/${TRIGGER_ID}:run" \
+              --http-method="POST" \
+              --message-body="{\"source\":{\"branchName\":\"${github_branch}\"}}" \
+              --oauth-service-account-email="my-workstation-scheduler-sa@${project_id}.iam.gserviceaccount.com" \
+              --location="${region}" \
+              --project="${project_id}"
+        fi
     fi
 fi
 

@@ -9,6 +9,7 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval"
+    echo "  --dry-run            Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <ID>       GCP Project ID"
     echo ""
     echo "Examples:"
@@ -21,12 +22,15 @@ show_help() {
 }
 
 AUTO_APPROVE=""
+DRY_RUN=false
 OPT_PROJECT=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --dry-run) DRY_RUN=true ;;
         --project) OPT_PROJECT="$2"; shift ;;
+        --delete-state) ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -91,4 +95,9 @@ else
 fi
 
 echo "Destroying Admin Bootstrap Infrastructure..."
-terraform destroy $AUTO_APPROVE
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] terraform plan -destroy (instead of destroy):"
+    terraform plan -destroy -input=false
+else
+    terraform destroy $AUTO_APPROVE
+fi

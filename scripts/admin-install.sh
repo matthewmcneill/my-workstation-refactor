@@ -9,6 +9,7 @@ show_help() {
     echo "Options:"
     echo "  -h, --help           Show this help message"
     echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  --dry-run            Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <ID>       GCP Project ID"
     echo "  --region <REGION>    GCP Region (default: europe-west2)"
     echo "  --user <EMAIL>       Workstation user email"
@@ -23,6 +24,7 @@ show_help() {
 }
 
 AUTO_APPROVE=""
+DRY_RUN=false
 OPT_PROJECT=""
 OPT_REGION=""
 OPT_USER=""
@@ -30,6 +32,7 @@ while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --dry-run) DRY_RUN=true ;;
         --project) OPT_PROJECT="$2"; shift ;;
         --region) OPT_REGION="$2"; shift ;;
         --user) OPT_USER="$2"; shift ;;
@@ -142,27 +145,43 @@ else
 fi
 
 if ! gcloud projects describe "$project_id" &>/dev/null; then
-    read -rp "Project '$project_id' does not exist. Create it? [y/N]: " create_project
-    if [[ "$create_project" =~ ^[Yy]$ ]]; then
-        gcloud projects create "$project_id"
-        # Link billing account if needed
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would check/prompt to create project '$project_id'"
     else
-        echo "❌ Project does not exist. Exiting."
-        exit 1
+        read -rp "Project '$project_id' does not exist. Create it? [y/N]: " create_project
+        if [[ "$create_project" =~ ^[Yy]$ ]]; then
+            gcloud projects create "$project_id"
+            # Link billing account if needed
+        else
+            echo "❌ Project does not exist. Exiting."
+            exit 1
+        fi
     fi
 fi
 
-echo "Setting active gcloud project to ${project_id}..."
-gcloud config set project "${project_id}"
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Would run: gcloud config set project ${project_id}"
+else
+    echo "Setting active gcloud project to ${project_id}..."
+    gcloud config set project "${project_id}"
+fi
 
-echo "Enabling core GCP APIs required for Terraform..."
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project="${project_id}"
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] Would run: gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project=${project_id}"
+else
+    echo "Enabling core GCP APIs required for Terraform..."
+    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project="${project_id}"
+fi
 
 state_bucket="${project_id}-tfstate"
 echo "Checking if Terraform state bucket gs://${state_bucket} exists..."
 if ! gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
-    echo "Creating Terraform state bucket gs://${state_bucket}..."
-    gcloud storage buckets create "gs://${state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud storage buckets create gs://${state_bucket} --project=${project_id} --location=${region} --uniform-bucket-level-access"
+    else
+        echo "Creating Terraform state bucket gs://${state_bucket}..."
+        gcloud storage buckets create "gs://${state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+    fi
 else
     echo "Terraform state bucket gs://${state_bucket} already exists."
 fi
@@ -174,7 +193,12 @@ echo "Validating Terraform configuration..."
 terraform validate
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
-terraform apply $AUTO_APPROVE
+if [ "$DRY_RUN" = true ]; then
+    echo "[DRY-RUN] terraform plan (instead of apply):"
+    terraform plan -input=false
+else
+    terraform apply $AUTO_APPROVE
+fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"
 echo ""

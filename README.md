@@ -18,7 +18,9 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 4. Phase 4 — Image Authoring (`custom-images/<name>/`)
     * **Persona:** Developer / Image Author
     * Out-of-band container image packaging built via GitHub Actions or Cloud Build. Pushes custom images to Artifact Registry, annotated with Docker `LABEL` taxonomy for automatic hardware discovery.
-    * Note: `custom-images/ce-workstation/` is the canonical reference implementation.
+    * Available images:
+      * `custom-images/ce-workstation/` — Browser-based Code OSS developer image (canonical reference implementation)
+      * `custom-images/antigravity-workstation/` — GUI desktop image (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, and full CE tooling superset
 
 ---
 
@@ -47,8 +49,12 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │   └── contributing/
 │       └── image-authoring-guide.md  # Custom image authoring & Docker LABEL taxonomy guide
 ├── custom-images/                    # Phase 4: Custom workstation image definitions
-│   └── ce-workstation/              # Canonical CE developer image (reference implementation)
-│       ├── install.sh               # Builds CE image & sets up CI/CD automation
+│   ├── ce-workstation/              # Browser-based Code OSS developer image (reference impl)
+│   │   ├── install.sh               # Builds CE image & sets up CI/CD automation
+│   │   ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
+│   │   └── README.md               # Image documentation
+│   └── antigravity-workstation/     # GUI desktop image (XFCE4 + KasmVNC + Antigravity 2.0)
+│       ├── install.sh               # Builds Antigravity image & sets up CI/CD automation
 │       ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
 │       └── README.md               # Image documentation
 └── image/                            # Reference CE workstation Docker image definition
