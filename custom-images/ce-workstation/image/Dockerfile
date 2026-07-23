@@ -12,7 +12,7 @@ RUN echo customising image... && \
     # install hashicorp tools
     wget -O - https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg && \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list && \
-    apt-get update && apt-get install packer terraform && \
+    apt-get update && apt-get install -y packer terraform && \
     # install k9s
     wget https://github.com/derailed/k9s/releases/latest/download/k9s_linux_amd64.deb && \
     dpkg -i k9s_linux_amd64.deb && \
@@ -32,8 +32,8 @@ RUN echo customising image... && \
     curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" && \
     unzip awscliv2.zip && \
     ./aws/install && \
-    # Install the Pulumi SDK, including the cli and language runtimes.
-    curl -fsSL https://get.pulumi.com/ | bash -s -- --version $PULUMI_VERSION && \
+    # Install the Pulumi SDK (latest version)
+    curl -fsSL https://get.pulumi.com/ | bash && \
     mv ~/.pulumi/bin/* /usr/bin && \
     # update and upgrade any system packages
     apt-get update && apt-get -y upgrade && \
