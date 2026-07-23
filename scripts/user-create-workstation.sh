@@ -72,6 +72,18 @@ command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud is required."; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
 
+# Ensure Terraform can authenticate to GCP. Prefer ADC; fall back to gcloud access token.
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null) || {
+            echo "❌ Error: Could not obtain access token. Run: gcloud auth login"; exit 1;
+        }
+    fi
+fi
+
 if [ -n "$OPT_NAME" ]; then
     display_name="$OPT_NAME"
 else
@@ -86,6 +98,9 @@ fi
 derived_id=$(echo "$display_name" | tr '[:upper:]' '[:lower:]' | tr ' _' '-' | sed 's/[^a-z0-9-]//g' | sed 's/--*/-/g' | sed 's/^-//;s/-$//' | cut -c1-20)
 if [ -n "$OPT_ID" ]; then
     workstation_name="$OPT_ID"
+elif [ -n "$OPT_NAME" ]; then
+    # Name was provided via flag — auto-accept derived ID
+    workstation_name="$derived_id"
 else
     read -p "Enter workstation ID [${derived_id}]: " workstation_name
     workstation_name=${workstation_name:-$derived_id}
@@ -239,7 +254,10 @@ if [ -n "$OPT_USER" ]; then
     workstation_user="$OPT_USER"
 else
     default_user=$(gcloud config get-value account 2>/dev/null || echo "")
-    if [ -n "$default_user" ]; then
+    if [ -n "$AUTO_APPROVE" ] && [ -n "$default_user" ]; then
+        # Auto-approve mode — use detected account
+        workstation_user="$default_user"
+    elif [ -n "$default_user" ]; then
         read -p "Enter Workstation User Email [${default_user}]: " workstation_user
         workstation_user="${workstation_user:-$default_user}"
     else
@@ -357,7 +375,10 @@ echo "  Cluster: ${cluster_name}"
 echo "  Config:  ${workstation_name}-config"
 echo "  User:    ${workstation_user}"
 echo ""
-echo "To start your workstation:"
+echo "Launch in browser:"
+echo "  https://console.cloud.google.com/workstations/list?project=${project_id}"
+echo ""
+echo "Or start via CLI:"
 echo "  gcloud workstations start ${workstation_name} --cluster=${cluster_name} --config=${workstation_name}-config --region=${region}"
 echo ""
 echo "To destroy it later:"
