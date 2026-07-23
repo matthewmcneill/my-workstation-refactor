@@ -126,6 +126,8 @@ fi
 
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
+elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_project_id" ]; then
+    project_id="$def_project_id"
 else
     read -p "Enter GCP Project ID [${def_project_id}]: " project_id
     project_id=${project_id:-$def_project_id}
@@ -137,6 +139,8 @@ fi
 
 if [ -n "$OPT_REGION" ]; then
     region="$OPT_REGION"
+elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_region" ]; then
+    region="$def_region"
 else
     read -p "Enter Region [${def_region}]: " region
     region=${region:-$def_region}
