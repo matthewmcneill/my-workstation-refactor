@@ -22,7 +22,7 @@ We are completing the transformation of the `my-workstation` repository from a m
 
 ## Work Orders
 - **[x] [wo0-git-cleanup](wo0-git-cleanup/WORKORDER.md):** Git repository hygiene — archived superseded local branches, established clean `main` base. ✅ 2026-07-23
-- **[ ] [wo1-clean-user-foundation](wo1-clean-user-foundation/WORKORDER.md):** Strip CI/CD from `terraform/user-foundation/` — remove `image-builder.tf`, CI/CD variables, and build-related APIs.
+- **[x] [wo1-clean-user-foundation](wo1-clean-user-foundation/WORKORDER.md):** Stripped CI/CD from `terraform/user-foundation/` — deleted `image-builder.tf`, extracted AR to own file, cleaned variables/services. ✅ 2026-07-23
 - **[ ] [wo2-workstation-data-sources](wo2-workstation-data-sources/WORKORDER.md):** Refactor `terraform/workstation/` to discover cluster and registry via GCP data sources instead of pass-through variables.
 - **[ ] [wo3-multi-workstation](wo3-multi-workstation/WORKORDER.md):** Implement `active-workstations/` pattern — `user-create-workstation.sh` with dynamic image discovery, Docker label extraction, per-WS state isolation.
 - **[ ] [wo4-argolis-fixes](wo4-argolis-fixes/WORKORDER.md):** Fix Argolis compliance blockers — PAT instructions, hardcoded project refs, identity validation.
