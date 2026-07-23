@@ -221,7 +221,7 @@ else
         gcloud builds connections create github "${CONNECTION_NAME}" \
           --region="${region}" \
           --app-installation-id="${github_app_installation_id}" \
-          --pat-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
+          --authorizer-token-secret-version="projects/${project_id}/secrets/github-pat-secret/versions/latest" \
           --project="${project_id}"
         echo "  ✅ GitHub connection created."
 
