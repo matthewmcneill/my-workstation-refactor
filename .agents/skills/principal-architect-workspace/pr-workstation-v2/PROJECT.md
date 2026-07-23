@@ -27,5 +27,5 @@ We are completing the transformation of the `my-workstation` repository from a m
 - **[ ] [wo3-multi-workstation](wo3-multi-workstation/WORKORDER.md):** Implement `active-workstations/` pattern — `user-create-workstation.sh` with dynamic image discovery, Docker label extraction, per-WS state isolation.
 - **[ ] [wo4-argolis-fixes](wo4-argolis-fixes/WORKORDER.md):** Fix Argolis compliance blockers — PAT instructions, hardcoded project refs, identity validation.
 - **[x] [wo5-admin-bootstrap-param](wo5-admin-bootstrap-param/WORKORDER.md):** Parameterised admin-bootstrap — project auto-detection from gcloud identity, create-or-use flow, smart defaults. ✅ 2026-07-23
-- **[ ] [wo6-foundation-script](wo6-foundation-script/WORKORDER.md):** Align `user-foundation.sh` with cleaned module — remove CI/CD prompts, simplify tfvars generation.
+- **[x] [wo6-foundation-script](wo6-foundation-script/WORKORDER.md):** Simplified `user-foundation.sh` — removed CI/CD prompts, stripped `--enable-ci` flag, tfvars now only project_id + region. ✅ 2026-07-23
 - **[ ] [wo7-documentation](wo7-documentation/WORKORDER.md):** Full architecture documentation update — all docs, README, image-authoring guide, IAM rationale ADR, lifecycle guidance.
