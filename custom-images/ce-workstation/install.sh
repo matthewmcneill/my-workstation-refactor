@@ -145,11 +145,12 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
+SHORT_SHA=$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "manual")
 
 echo "Building CE Workstation image..."
 gcloud builds submit "${REPO_ROOT}" \
   --config="custom-images/ce-workstation/image/cloudbuild.yaml" \
-  --substitutions="_IMAGE_NAME=${IMAGE_URI}" \
+  --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
   --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
   --project="${project_id}" \
   --region="${region}"
