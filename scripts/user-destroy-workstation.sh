@@ -82,18 +82,48 @@ fi
 
 cd "$ws_dir"
 
-echo "Initializing Terraform..."
-terraform init
+# Determine project_id from tfvars or prompt
+if [ -f "terraform.tfvars" ]; then
+    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
+else
+    def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+    if [ -z "$def_project_id" ]; then
+        def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
+    fi
+    read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+    project_id=${project_id:-$def_project_id}
+fi
+
+ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
+
+# Re-sync state from GCS if needed (e.g. fresh clone after Cloud Shell wipe)
+if [ ! -d ".terraform" ]; then
+    if gcloud storage buckets describe "gs://${ws_state_bucket}" >/dev/null 2>&1; then
+        echo "📦 State found in gs://${ws_state_bucket} but local .terraform/ is missing."
+        read -p "Re-sync state from GCS? [Y/n]: " resync
+        if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
+            echo "Re-initializing Terraform..."
+            terraform init -backend-config="bucket=${ws_state_bucket}"
+        else
+            echo "Cannot destroy without state. Exiting."
+            exit 1
+        fi
+    else
+        echo "Error: No local state and no remote state bucket found. Nothing to destroy."
+        exit 1
+    fi
+else
+    echo "Initializing Terraform..."
+    terraform init -backend-config="bucket=${ws_state_bucket}"
+fi
 
 echo "Destroying Terraform..."
 # shellcheck disable=SC2086
-terraform destroy \$AUTO_APPROVE
+terraform destroy $AUTO_APPROVE
 
-project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
 if [ -n "$project_id" ]; then
-    ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
     read -p "Do you want to delete the state bucket gs://${ws_state_bucket} and local directory? (y/N) " del_state
-    if [[ "\$del_state" =~ ^[Yy]$ ]]; then
+    if [[ "$del_state" =~ ^[Yy]$ ]]; then
         echo "Deleting bucket gs://${ws_state_bucket}..."
         gcloud storage rm -r "gs://${ws_state_bucket}" || true
         echo "Deleting local directory..."

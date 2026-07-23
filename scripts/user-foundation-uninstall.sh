@@ -31,18 +31,42 @@ echo "=== User Foundation Uninstallation ==="
 cd "$(dirname "$0")/../terraform/user-foundation"
 
 if [ ! -d ".terraform" ]; then
-    echo "Error: Terraform has not been initialized. Nothing to destroy."
-    exit 1
-fi
-
-if [ -f "terraform.tfvars" ]; then
-    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    # Attempt to re-sync from GCS (e.g. fresh clone after Cloud Shell wipe)
+    if [ -f "terraform.tfvars" ]; then
+        project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    else
+        def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+        if [ -z "$def_project_id" ]; then
+            def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
+        fi
+        read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+        project_id=${project_id:-$def_project_id}
+    fi
     state_bucket="${project_id}-foundation-tfstate"
-    echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
-    terraform init -backend-config="bucket=${state_bucket}"
+    if gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
+        echo "📦 State found in gs://${state_bucket} but local .terraform/ is missing."
+        read -p "Re-sync state from GCS? [Y/n]: " resync
+        if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
+            echo "Re-initializing Terraform..."
+            terraform init -backend-config="bucket=${state_bucket}"
+        else
+            echo "Cannot destroy without state. Exiting."
+            exit 1
+        fi
+    else
+        echo "Error: No local state and no remote state bucket found. Nothing to destroy."
+        exit 1
+    fi
 else
-    echo "Initializing Terraform (Local fallback)..."
-    terraform init
+    if [ -f "terraform.tfvars" ]; then
+        project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+        state_bucket="${project_id}-foundation-tfstate"
+        echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
+        terraform init -backend-config="bucket=${state_bucket}"
+    else
+        echo "Initializing Terraform (Local fallback)..."
+        terraform init
+    fi
 fi
 
 echo "Destroying User Foundation Infrastructure..."
