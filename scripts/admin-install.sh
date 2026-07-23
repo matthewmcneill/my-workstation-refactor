@@ -22,6 +22,15 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+validate_argolis_email() {
+    local email="$1"
+    if [[ ! "$email" =~ @gcp\.altostrat\.com$ ]] && [[ ! "$email" =~ @googlecloud\.corp-partner\.google\.com$ ]]; then
+        echo "❌ Error: '$email' is not a valid Argolis identity."
+        echo "   Allowed domains: @gcp.altostrat.com, @googlecloud.corp-partner.google.com"
+        exit 1
+    fi
+}
+
 echo "=== Admin Bootstrap Installation ==="
 
 # Check dependencies
@@ -50,6 +59,7 @@ if [ ! -f "terraform.tfvars" ]; then
     else
         read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
     fi
+    validate_argolis_email "$workstation_user"
     
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
@@ -72,6 +82,7 @@ else
         else
             read -rp "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
         fi
+        validate_argolis_email "$workstation_user"
         echo "workstation_user = \"${workstation_user}\"" >> terraform.tfvars
         echo "Appended workstation_user to terraform.tfvars"
     fi
@@ -120,7 +131,11 @@ terraform apply $AUTO_APPROVE
 
 echo "=== IMPORTANT NEXT STEP ==="
 echo "To allow developers to build custom Workstation images, you must add your GitHub Personal Access Token to the newly created secret:"
-echo "1. Go to GitHub -> Settings -> Developer Settings -> Personal access tokens -> Tokens (classic)"
-echo "2. Generate a new token with the 'repo' and 'read:user' scopes."
-echo "3. Run the following command, replacing <YOUR_PAT> with the generated token:"
+echo "1. Go to GitHub -> Settings -> Developer Settings -> Personal access tokens -> Fine-grained tokens"
+echo "2. Generate a fine-grained Personal Access Token (NOT a classic token)."
+echo "3. Set expiration to maximum 30 days."
+echo "4. Set required permissions: Contents: Read-only and Metadata: Read-only on the specific repository."
+echo "5. Run the following command, replacing <YOUR_PAT> with the generated token:"
 echo "   printf \"<YOUR_PAT>\" | gcloud secrets versions add github-pat-secret --data-file=- --project=\"${project_id}\""
+echo ""
+echo "⚠️ Argolis Policy: PATs must be fine-grained with max 30-day expiry. You will need to rotate this token before it expires."

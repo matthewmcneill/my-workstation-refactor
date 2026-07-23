@@ -22,6 +22,15 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+validate_argolis_email() {
+    local email="$1"
+    if [[ ! "$email" =~ @gcp\.altostrat\.com$ ]] && [[ ! "$email" =~ @googlecloud\.corp-partner\.google\.com$ ]]; then
+        echo "❌ Error: '$email' is not a valid Argolis identity."
+        echo "   Allowed domains: @gcp.altostrat.com, @googlecloud.corp-partner.google.com"
+        exit 1
+    fi
+}
+
 echo "=== User Workstation Installation ==="
 
 command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required."; exit 1; }
@@ -62,13 +71,14 @@ else
     region=${region:-$def_region}
     read -p "Enter Workstation User Email [${def_user}]: " workstation_user
     workstation_user=${workstation_user:-$def_user}
+    validate_argolis_email "$workstation_user"
 
     echo ""
     echo "Please select your Workstation Base Image configuration:"
     echo "  1) Google Pre-defined: Code OSS (Vanilla Default)"
     echo "  2) Google Pre-defined: IntelliJ IDEA"
     echo "  3) Google Pre-defined: PyCharm"
-    echo "  4) Antigravity Image: Pre-built Antigravity container (Centralized/Public)"
+    echo "  4) Antigravity Image: Pre-built Antigravity container (from Artifact Registry)"
     echo "  5) Custom Built Image (requires enable_build_trigger in foundation)"
     read -p "Selection [1-5] (default: 1): " image_selection
 
@@ -78,7 +88,7 @@ else
     case "$image_selection" in
         2) workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/intellij-ultimate:latest" ;;
         3) workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/pycharm-professional:latest" ;;
-        4) workstation_image="europe-west1-docker.pkg.dev/mattmcneill-collab-agy/workstation-images/antigravity-kasm:latest" ;;
+        4) workstation_image="${region}-docker.pkg.dev/${project_id}/workstation-images/antigravity-kasm:latest" ;; # Select image from your Artifact Registry
         5) enable_build_trigger="true" ;;
         *) workstation_image="europe-west2-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest" ;;
     esac

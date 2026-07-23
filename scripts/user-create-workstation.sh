@@ -22,6 +22,15 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
+validate_argolis_email() {
+    local email="$1"
+    if [[ ! "$email" =~ @gcp\.altostrat\.com$ ]] && [[ ! "$email" =~ @googlecloud\.corp-partner\.google\.com$ ]]; then
+        echo "❌ Error: '$email' is not a valid Argolis identity."
+        echo "   Allowed domains: @gcp.altostrat.com, @googlecloud.corp-partner.google.com"
+        exit 1
+    fi
+}
+
 echo "=== Create Cloud Workstation ==="
 
 # Check dependencies
@@ -122,8 +131,14 @@ if [[ ! "${selected_image}" == *"us-central1-docker.pkg.dev/cloud-workstations-i
     if [ -n "$extracted_disk" ]; then disk_size="$extracted_disk"; fi
 fi
 
-workstation_user=$(gcloud config get-value account 2>/dev/null || echo "admin")
-workstation_user=$(echo "$workstation_user" | cut -d'@' -f1)
+default_user=$(gcloud config get-value account 2>/dev/null || echo "")
+if [ -n "$default_user" ]; then
+    read -p "Enter Workstation User Email [${default_user}]: " workstation_user
+    workstation_user="${workstation_user:-$default_user}"
+else
+    read -p "Enter Workstation User Email (e.g. user@gcp.altostrat.com): " workstation_user
+fi
+validate_argolis_email "$workstation_user"
 
 ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
 mkdir -p "${ws_dir}"
