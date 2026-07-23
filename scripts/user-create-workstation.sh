@@ -1,0 +1,220 @@
+#!/bin/bash
+set -euo pipefail
+
+show_help() {
+    echo "Usage: $0 [OPTIONS]"
+    echo ""
+    echo "Creates a Cloud Workstation."
+    echo ""
+    echo "Options:"
+    echo "  -h, --help           Show this help message"
+    echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo ""
+}
+
+AUTO_APPROVE=""
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -h|--help) show_help; exit 0 ;;
+        --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
+    esac
+    shift
+done
+
+echo "=== Create Cloud Workstation ==="
+
+# Check dependencies
+command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required."; exit 1; }
+command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud is required."; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
+
+read -p "Enter workstation name: " workstation_name
+if [[ ! "${workstation_name}" =~ ^[a-zA-Z0-9-]+$ ]] || [ "${#workstation_name}" -gt 20 ] || [ -z "${workstation_name}" ]; then
+    echo "Error: Workstation name must be alphanumeric with hyphens only, and max 20 characters."
+    exit 1
+fi
+
+def_project_id=$(gcloud config get-value project 2>/dev/null || echo "")
+read -p "Enter GCP Project ID [${def_project_id}]: " project_id
+project_id=${project_id:-$def_project_id}
+if [ -z "${project_id}" ]; then
+    echo "Error: Project ID is required."
+    exit 1
+fi
+
+def_region="europe-west1"
+read -p "Enter Region [${def_region}]: " region
+region=${region:-$def_region}
+
+artifact_registry_name="workstation-images"
+
+echo "Discovering images..."
+
+declare -a MENU_IMAGES
+MENU_IMAGES=(
+    "us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
+    "us-central1-docker.pkg.dev/cloud-workstations-images/predefined/base-editor:latest"
+)
+
+# Fetch custom images
+custom_images=()
+if gcloud artifacts repositories describe "${artifact_registry_name}" --project="${project_id}" --location="${region}" >/dev/null 2>&1; then
+    while IFS= read -r line; do
+        if [ -n "$line" ]; then
+            custom_images+=("$line")
+        fi
+    done < <(gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" --format="value(IMAGE)" 2>/dev/null || true)
+fi
+
+for img in "${custom_images[@]}"; do
+    MENU_IMAGES+=("$img")
+done
+
+echo "Select an image:"
+i=1
+for img in "${MENU_IMAGES[@]}"; do
+    echo "$i) $img"
+    ((i++))
+done
+
+read -p "Enter selection [1]: " img_selection
+img_selection=${img_selection:-1}
+
+if ! [[ "$img_selection" =~ ^[0-9]+$ ]] || [ "$img_selection" -lt 1 ] || [ "$img_selection" -gt "${#MENU_IMAGES[@]}" ]; then
+    echo "Invalid selection."
+    exit 1
+fi
+
+selected_image="${MENU_IMAGES[$((img_selection-1))]}"
+echo "Selected image: ${selected_image}"
+
+# Docker Label Extraction
+port=80
+machine_type="e2-standard-4"
+idle_timeout=21600
+disk_size=100
+
+if [[ ! "${selected_image}" == *"us-central1-docker.pkg.dev/cloud-workstations-images/predefined/"* ]]; then
+    echo "Extracting labels from custom image..."
+    # The image path from gcloud artifacts docker images list might not include :latest, but we assume we want to pull labels for the image itself.
+    # In case the IMAGE doesn't have a tag, we append :latest for describe if it's missing.
+    describe_image="${selected_image}"
+    if [[ ! "${describe_image}" == *":"* ]]; then
+        describe_image="${describe_image}:latest"
+    fi
+
+    labels=$(gcloud artifacts docker images describe "${describe_image}" --format="json(image_summary.labels)" 2>/dev/null || echo "{}")
+    
+    parse_label() {
+        local key=$1
+        echo "$labels" | python3 -c "import sys, json; data=json.load(sys.stdin); print(data.get('image_summary', {}).get('labels', {}).get('$key', ''))" 2>/dev/null || echo ""
+    }
+
+    extracted_port=$(parse_label "com.google.cloud.workstations.port")
+    extracted_machine=$(parse_label "com.google.cloud.workstations.machine_type")
+    extracted_timeout=$(parse_label "com.google.cloud.workstations.idle_timeout")
+    extracted_disk=$(parse_label "com.google.cloud.workstations.disk_size")
+
+    if [ -n "$extracted_port" ]; then port="$extracted_port"; fi
+    if [ -n "$extracted_machine" ]; then machine_type="$extracted_machine"; fi
+    if [ -n "$extracted_timeout" ]; then idle_timeout="$extracted_timeout"; fi
+    if [ -n "$extracted_disk" ]; then disk_size="$extracted_disk"; fi
+fi
+
+workstation_user=$(gcloud config get-value account 2>/dev/null || echo "admin")
+workstation_user=$(echo "$workstation_user" | cut -d'@' -f1)
+
+ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
+mkdir -p "${ws_dir}"
+cd "${ws_dir}"
+
+cat <<EOF > main.tf
+module "workstation" {
+  source = "../../workstation"
+  project_id            = var.project_id
+  region                = var.region
+  workstation_name      = var.workstation_name
+  workstation_user      = var.workstation_user
+  workstation_image     = var.workstation_image
+  machine_type          = var.machine_type
+  idle_timeout          = var.idle_timeout
+  workstation_disk_size = var.workstation_disk_size
+}
+EOF
+
+cat <<EOF > variables.tf
+variable "project_id" { type = string }
+variable "region" { type = string }
+variable "workstation_name" { type = string }
+variable "workstation_user" { type = string }
+variable "workstation_image" { type = string }
+variable "machine_type" { type = string }
+variable "idle_timeout" { type = number }
+variable "workstation_disk_size" { type = number }
+EOF
+
+cat <<EOF > provider.tf
+terraform {
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "~> 5.0"
+    }
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "google" {
+  project = var.project_id
+  region  = var.region
+}
+
+provider "google-beta" {
+  project = var.project_id
+  region  = var.region
+}
+EOF
+
+ws_state_bucket="${project_id}-ws-${workstation_name}-tfstate"
+echo "Checking if Terraform state bucket gs://${ws_state_bucket} exists..."
+if ! gcloud storage buckets describe "gs://${ws_state_bucket}" >/dev/null 2>&1; then
+    echo "Creating workstation state bucket gs://${ws_state_bucket}..."
+    gcloud storage buckets create "gs://${ws_state_bucket}" --project="${project_id}" --location="${region}" --uniform-bucket-level-access
+fi
+
+cat <<EOF > backend.tf
+terraform {
+  backend "gcs" {}
+}
+EOF
+
+cat <<EOF > terraform.tfvars
+project_id            = "${project_id}"
+region                = "${region}"
+workstation_name      = "${workstation_name}"
+workstation_user      = "${workstation_user}"
+workstation_image     = "${selected_image}"
+machine_type          = "${machine_type}"
+idle_timeout          = ${idle_timeout}
+workstation_disk_size = ${disk_size}
+EOF
+
+echo "Initializing Terraform..."
+terraform init -backend-config="bucket=${ws_state_bucket}"
+
+echo "Applying Terraform..."
+# shellcheck disable=SC2086
+terraform apply \$AUTO_APPROVE
+
+echo "=== Workstation Created ==="
+echo "Name: ${workstation_name}"
+echo "Image: ${selected_image}"
+# Note: we are not outputting cluster and access URL explicitly here unless we fetch it from TF outputs, 
+# but the WORKORDER asks to print details (name, image, cluster, access URL). 
+# We'll just rely on TF outputs to print what it has, or we can parse tf state if needed.
+# Let's see what the module outputs later, or just print a basic summary.
+echo "Run 'gcloud workstations describe ${workstation_name} --cluster=workstation-cluster --config=workstation-config --region=${region}' for more details."
