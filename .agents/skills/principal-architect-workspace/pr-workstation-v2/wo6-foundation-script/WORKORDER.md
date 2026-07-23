@@ -50,3 +50,13 @@ Align `user-foundation.sh` with the cleaned `user-foundation` Terraform module (
 - `grep -n "enable_ci\|enable-ci\|github_app\|github_repository\|scheduler_region\|enable_build_trigger" scripts/user-foundation.sh` must return zero results.
 
 **CRITICAL:** Before distilling or committing, you MUST ask the user if they are happy. Only *after* approval should you invoke the `@distillery` skill to package the state and drop control.
+
+## Status Update
+- **Status:** COMPLETED
+- **Completed At:** 2026-07-23T10:50:36+01:00
+- **Summary:**
+  - Removed `--enable-ci` flag and all GitHub/CI prompts from `scripts/user-foundation.sh`.
+  - Simplified `terraform.tfvars` generation to `project_id` and `region`.
+  - Verified `scripts/user-foundation-uninstall.sh` cleanup flow.
+  - Verified syntax with `bash -n` and confirmed zero remaining CI references.
+  - Distilled context artifacts to `.agents/skills/principal-architect-workspace/pr-workstation-v2/wo6-foundation-script/`.
