@@ -25,7 +25,7 @@ We are completing the transformation of the `my-workstation` repository from a m
 - **[x] [wo1-clean-user-foundation](wo1-clean-user-foundation/WORKORDER.md):** Stripped CI/CD from `terraform/user-foundation/` — deleted `image-builder.tf`, extracted AR to own file, cleaned variables/services. ✅ 2026-07-23
 - **[x] [wo2-workstation-data-sources](wo2-workstation-data-sources/WORKORDER.md):** Refactored `terraform/workstation/` — added data sources for cluster/registry/SA, removed `enable_build_trigger` ternary, added `workstation_name` variable. ✅ 2026-07-23
 - **[x] [wo3-multi-workstation](wo3-multi-workstation/WORKORDER.md):** Implemented `active-workstations/` pattern — dynamic image discovery, Docker label extraction, per-WS Terraform workspace with isolated GCS state. ✅ 2026-07-23
-- **[ ] [wo4-argolis-fixes](wo4-argolis-fixes/WORKORDER.md):** Fix Argolis compliance blockers — PAT instructions, hardcoded project refs, identity validation.
+- **[x] [wo4-argolis-fixes](wo4-argolis-fixes/WORKORDER.md):** Fixed Argolis blockers — fine-grained PAT instructions, removed hardcoded project refs, added identity domain validation. ✅ 2026-07-23
 - **[x] [wo5-admin-bootstrap-param](wo5-admin-bootstrap-param/WORKORDER.md):** Parameterised admin-bootstrap — project auto-detection from gcloud identity, create-or-use flow, smart defaults. ✅ 2026-07-23
 - **[x] [wo6-foundation-script](wo6-foundation-script/WORKORDER.md):** Simplified `user-foundation.sh` — removed CI/CD prompts, stripped `--enable-ci` flag, tfvars now only project_id + region. ✅ 2026-07-23
 - **[ ] [wo7-documentation](wo7-documentation/WORKORDER.md):** Full architecture documentation update — all docs, README, image-authoring guide, IAM rationale ADR, lifecycle guidance.
