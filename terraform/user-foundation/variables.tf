@@ -14,3 +14,9 @@ variable "region" {
   type        = string
   default     = "europe-west2"
 }
+
+variable "workstation_cluster_name" {
+  description = "The name of the workstation cluster."
+  type        = string
+  default     = "my-workstation-cluster"
+}

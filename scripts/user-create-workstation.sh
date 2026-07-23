@@ -7,16 +7,22 @@ show_help() {
     echo "Creates a Cloud Workstation."
     echo ""
     echo "Options:"
-    echo "  -h, --help           Show this help message"
-    echo "  --auto-approve       Skip interactive approval during terraform apply"
+    echo "  -h, --help                    Show this help message"
+    echo "  --auto-approve                Skip interactive approval during terraform apply"
+    echo "  --cluster-name <NAME>         Override workstation cluster name (default: auto-detect or my-workstation-cluster)"
+    echo "  --registry-name <NAME>        Override Artifact Registry name (default: auto-detect or my-workstation-image)"
     echo ""
 }
 
 AUTO_APPROVE=""
+OPT_CLUSTER_NAME=""
+OPT_REGISTRY_NAME=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
         --auto-approve) AUTO_APPROVE="-auto-approve" ;;
+        --cluster-name) OPT_CLUSTER_NAME="$2"; shift ;;
+        --registry-name) OPT_REGISTRY_NAME="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
@@ -67,7 +73,16 @@ fi
 read -p "Enter Region [${def_region}]: " region
 region=${region:-$def_region}
 
-artifact_registry_name="workstation-images"
+# Auto-detect cluster and registry names from foundation terraform output
+foundation_dir="$(dirname "$0")/../terraform/user-foundation"
+if [ -z "$OPT_CLUSTER_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
+    OPT_CLUSTER_NAME=$(cd "$foundation_dir" && terraform output -raw workstation_cluster_id 2>/dev/null || echo "")
+fi
+if [ -z "$OPT_REGISTRY_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
+    OPT_REGISTRY_NAME=$(cd "$foundation_dir" && terraform output -raw artifact_registry_name 2>/dev/null || echo "")
+fi
+cluster_name="${OPT_CLUSTER_NAME:-my-workstation-cluster}"
+artifact_registry_name="${OPT_REGISTRY_NAME:-my-workstation-image}"
 
 echo "Discovering images..."
 
@@ -158,14 +173,16 @@ cd "${ws_dir}"
 cat <<EOF > main.tf
 module "workstation" {
   source = "../../workstation"
-  project_id            = var.project_id
-  region                = var.region
-  workstation_name      = var.workstation_name
-  workstation_user      = var.workstation_user
-  workstation_image     = var.workstation_image
-  machine_type          = var.machine_type
-  idle_timeout          = var.idle_timeout
-  workstation_disk_size = var.workstation_disk_size
+  project_id               = var.project_id
+  region                   = var.region
+  workstation_name         = var.workstation_name
+  workstation_user         = var.workstation_user
+  workstation_image        = var.workstation_image
+  machine_type             = var.machine_type
+  idle_timeout             = var.idle_timeout
+  workstation_disk_size    = var.workstation_disk_size
+  workstation_cluster_name = var.workstation_cluster_name
+  artifact_registry_name   = var.artifact_registry_name
 }
 EOF
 
@@ -178,6 +195,8 @@ variable "workstation_image" { type = string }
 variable "machine_type" { type = string }
 variable "idle_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
+variable "workstation_cluster_name" { type = string }
+variable "artifact_registry_name" { type = string }
 EOF
 
 cat <<EOF > provider.tf
@@ -217,14 +236,16 @@ terraform {
 EOF
 
 cat <<EOF > terraform.tfvars
-project_id            = "${project_id}"
-region                = "${region}"
-workstation_name      = "${workstation_name}"
-workstation_user      = "${workstation_user}"
-workstation_image     = "${selected_image}"
-machine_type          = "${machine_type}"
-idle_timeout          = ${idle_timeout}
-workstation_disk_size = ${disk_size}
+project_id               = "${project_id}"
+region                   = "${region}"
+workstation_name         = "${workstation_name}"
+workstation_user         = "${workstation_user}"
+workstation_image        = "${selected_image}"
+machine_type             = "${machine_type}"
+idle_timeout             = ${idle_timeout}
+workstation_disk_size    = ${disk_size}
+workstation_cluster_name = "${cluster_name}"
+artifact_registry_name   = "${artifact_registry_name}"
 EOF
 
 echo "Initializing Terraform..."

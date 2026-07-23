@@ -12,3 +12,8 @@ output "workstation_cluster_id" {
   description = "The ID of the workstation cluster"
   value       = google_workstations_workstation_cluster.default.workstation_cluster_id
 }
+
+output "artifact_registry_name" {
+  description = "The name of the Artifact Registry repository"
+  value       = google_artifact_registry_repository.repository.repository_id
+}
