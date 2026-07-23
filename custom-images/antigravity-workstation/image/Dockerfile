@@ -159,3 +159,4 @@ RUN apt-get update \
 
 # ── 8. Startup scripts for workstation boot ──
 COPY scripts/*.sh /etc/workstation-startup.d/
+RUN chmod +x /etc/workstation-startup.d/*.sh
