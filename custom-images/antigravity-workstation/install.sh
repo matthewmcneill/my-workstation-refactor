@@ -280,8 +280,8 @@ if [ "$SKIP_CICD" = false ]; then
         if [ "$DRY_RUN" = true ]; then
             echo "[DRY-RUN] Would run: gcloud builds triggers create github ${TRIGGER_NAME} --region=${region} --repository=projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME} --branch-pattern=^${github_branch}$ --build-config=custom-images/antigravity-workstation/image/cloudbuild.yaml --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --substitutions=_IMAGE_NAME=${IMAGE_URI} --project=${project_id}"
         else
-            echo "Creating Cloud Build trigger..."
-            gcloud builds triggers create github "${TRIGGER_NAME}" \
+            gcloud builds triggers create github \
+              --name="${TRIGGER_NAME}" \
               --region="${region}" \
               --repository="projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME}" \
               --branch-pattern="^${github_branch}$" \
