@@ -100,3 +100,9 @@ resource "google_project_iam_member" "tenant_aiplatform_user" {
   role    = "roles/aiplatform.user"
   member  = "user:${var.workstation_user}"
 }
+
+resource "google_project_iam_member" "tenant_cloudaicompanion_user" {
+  project = var.project_id
+  role    = "roles/cloudaicompanion.user"
+  member  = "user:${var.workstation_user}"
+}
