@@ -94,7 +94,10 @@ resource "google_project_iam_member" "tenant_policy_admin" {
   member  = "user:${var.workstation_user}"
 }
 
-#### Grant Tenant User AI Platform access for Antigravity 2.0 ####
+#### Grant Tenant User Antigravity 2.0 / Gemini Code Assist access ####
+# Antigravity uses the same backend as Gemini Code Assist (cloudaicompanion).
+# Required roles per docs: cloudaicompanion.user, cloudaicompanion.codeToolsUser
+# aiplatform.user kept for Vertex AI notebook/model access.
 resource "google_project_iam_member" "tenant_aiplatform_user" {
   project = var.project_id
   role    = "roles/aiplatform.user"
@@ -104,5 +107,11 @@ resource "google_project_iam_member" "tenant_aiplatform_user" {
 resource "google_project_iam_member" "tenant_cloudaicompanion_user" {
   project = var.project_id
   role    = "roles/cloudaicompanion.user"
+  member  = "user:${var.workstation_user}"
+}
+
+resource "google_project_iam_member" "tenant_cloudaicompanion_codetools" {
+  project = var.project_id
+  role    = "roles/cloudaicompanion.codeToolsUser"
   member  = "user:${var.workstation_user}"
 }

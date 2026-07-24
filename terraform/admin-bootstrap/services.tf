@@ -4,7 +4,8 @@ resource "google_project_service" "service" {
     "workstations.googleapis.com",
     "secretmanager.googleapis.com",
     "aiplatform.googleapis.com",
-    "cloudaicompanion.googleapis.com"
+    "cloudaicompanion.googleapis.com",
+    "gemini.googleapis.com"
   ])
   project            = var.project_id
   service            = each.key
