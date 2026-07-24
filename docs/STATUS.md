@@ -1,0 +1,184 @@
+# Project Status — 2026-07-24
+
+> Last updated after debugging session. Infrastructure to be nuked before
+> week-long break. This document captures everything needed to resume.
+
+## What Works ✅
+
+### Infrastructure & IaC
+- **Admin bootstrap** (`admin-install.sh`): Creates VPC, workstation cluster,
+  service accounts, IAM roles, secrets, Cloud Build triggers
+- **User foundation** (`user-foundation-install.sh`): Sets up networking,
+  NAT, Artifact Registry
+- **User workstation creation** (`user-create-workstation.sh`): Interactive
+  workstation provisioning with image selection menu
+- **Resilient teardown**: `user-foundation-uninstall.sh` with `gcloud` fallback
+  for orphaned resources when Terraform state is lost
+- **Cloud Shell compatibility**: `terraform-prereq.sh` handles shim detection
+  and official Terraform install
+
+### CI/CD
+- **CE Workstation**: Trigger `ce-workstation-build` exists and works
+- **Antigravity Workstation**: Trigger needs to be recreated (was not
+  persisted — see open issues)
+- **CI/CD-first flow**: `install.sh` scripts configure trigger + scheduler
+  BEFORE first build
+
+### Antigravity 2.0 / Gemini Code Assist IAM
+- **APIs enabled**: `cloudaicompanion.googleapis.com`, `aiplatform.googleapis.com`
+- **IAM roles granted** (via Terraform):
+  - `roles/cloudaicompanion.user`
+  - `roles/cloudaicompanion.codeToolsUser`
+  - `roles/aiplatform.user`
+- **NOT tested yet**: Whether AGY 2.0 actually works after these grants.
+  The "project not supported" error was present before these roles were added.
+  Need to verify on next deployment.
+
+### Antigravity Workstation Image
+- **Desktop**: XFCE4 via KasmVNC on port 80
+- **Apps installed**: Chrome, VS Code (Code OSS), Antigravity, Terminal,
+  File Manager (Thunar)
+- **Wallpaper**: Custom antigravity background
+- **Panel config**: First-boot XFCE panel customisation baked into startup
+  script (Chrome | Antigravity | VS Code | Terminal | Files)
+- **Fixed VNC password**: `user` / `workstation` (committed, not yet built
+  into an image)
+
+---
+
+## Known Issues 🐛
+
+### 1. KasmVNC Login — Password Not Working Through Proxy (CRITICAL)
+
+**Symptom**: User sees KasmVNC login page, enters `user`/`workstation`,
+gets HTTP 401 "wrong password".
+
+**Root cause investigation** (partially complete):
+
+| Evidence | Finding |
+|----------|---------|
+| `curl -u user:workstation localhost:80` | ✅ Returns 200 — password IS correct |
+| Browser login via Cloud Workstations proxy | ❌ Returns 401 "wrong password" |
+| VNC log | `"wrong password for user user"` on requests from proxy IP |
+| Proxy behaviour | Appends `?authuser=0`, may re-encode auth headers |
+| Blacklisting | Proxy health checks (no auth) count as failed attempts → after 5 failures, user IP blacklisted |
+
+**What we know for certain**:
+- The password works when tested locally (curl from inside container)
+- The proxy forwards the BasicAuth credentials but KasmVNC rejects them
+- The proxy health checks trigger blacklisting (threshold = 5)
+- The first time we set the password, the user reported it worked.
+  Subsequent attempts failed — possibly a timing/blacklisting issue
+
+**Hypotheses to test** (in priority order):
+1. **Blacklisting race**: Proxy health checks arrive before user login,
+   blacklisting the IP. Fix: `-BlacklistThreshold 0` flag
+2. **Auth header encoding**: Proxy re-encodes the BasicAuth header
+   (e.g. URL-encoding special chars). Fix: `-DisableBasicAuth 1` +
+   `-SecurityTypes None` (no login prompt, straight to desktop)
+3. **Timing**: User logged in before blacklist on first attempt, failed on
+   subsequent because blacklist was already active
+
+**Attempted fixes** (reverted — need proper testing):
+- `-DisableBasicAuth 1 -SecurityTypes None` — removes login entirely,
+  relies on IAM proxy auth only. Was committed then reverted.
+- `-BlacklistThreshold 0` — prevents health check blacklisting.
+  Was committed then reverted.
+
+**Recommended approach**: Build image with `-BlacklistThreshold 0` first.
+If login still fails after that, add `-DisableBasicAuth 1 -SecurityTypes None`.
+
+**Files involved**:
+- `custom-images/antigravity-workstation/image/scripts/080-start-desktop.sh`
+  (lines 106-120 — kasmvncserver launch flags)
+
+### 2. Antigravity Workstation CI/CD Trigger Missing
+
+The Cloud Build trigger `antigravity-workstation-build` was not found when
+attempting to trigger a build. Only `ce-workstation-build` exists:
+
+```
+$ gcloud builds triggers list --region=europe-west2
+NAME                  ID
+ce-workstation-build  6627e6c2-a591-421f-8ac9-53f2c044c177
+```
+
+**Fix**: Re-run `custom-images/antigravity-workstation/install.sh` from
+Cloud Shell to recreate the trigger.
+
+### 3. Antigravity 2.0 Auth — Untested
+
+The `roles/cloudaicompanion.user` and `roles/cloudaicompanion.codeToolsUser`
+IAM roles were added but the "project not supported" error was never
+re-tested. Need to verify on next deployment.
+
+### 4. Panel Customisations — Untested on New Image
+
+First-boot XFCE panel config (Chrome | AGY | VS Code | Terminal | Files)
+is committed but has never been deployed in a built image. The startup
+script uses a `.panel-configured` marker file to apply only on first boot.
+
+### 5. `.DS_Store` Files in Repo
+
+macOS `.DS_Store` files were accidentally committed:
+- `custom-images/.DS_Store`
+- `custom-images/antigravity-workstation/.DS_Store`
+
+Should be added to `.gitignore` and removed from tracking.
+
+---
+
+## File Changes This Session
+
+### Modified
+| File | Change |
+|------|--------|
+| `custom-images/antigravity-workstation/image/scripts/080-start-desktop.sh` | Fixed VNC password, panel config, credential banner |
+| `custom-images/antigravity-workstation/install.sh` | CI/CD-first flow |
+| `custom-images/ce-workstation/install.sh` | CI/CD-first flow |
+| `scripts/user-create-workstation.sh` | Show VNC credentials at creation |
+| `terraform/admin-bootstrap/iam.tf` | Added cloudaicompanion roles |
+| `terraform/admin-bootstrap/services.tf` | Removed invalid gemini API |
+
+### Created
+| File | Purpose |
+|------|---------|
+| `scripts/gcloud-foundation-cleanup.sh` | Fallback cleanup when TF state missing |
+
+---
+
+## Resume Checklist
+
+When returning from break:
+
+1. **Re-deploy infrastructure**
+   ```bash
+   # Admin (Cloud Shell)
+   ./scripts/admin-install.sh
+
+   # User (Cloud Shell)
+   ./scripts/user-foundation-install.sh
+   ```
+
+2. **Build antigravity image** (with VNC fixes)
+   ```bash
+   cd custom-images/antigravity-workstation && ./install.sh
+   ```
+
+3. **Test VNC login** — verify `user`/`workstation` works through proxy.
+   If 401 persists, add `-BlacklistThreshold 0` to kasmvncserver flags.
+
+4. **Test Antigravity 2.0 auth** — verify "project not supported" is resolved
+
+5. **Create workstation and verify panel** — check Chrome/AGY/VS Code/Terminal/Files dock
+
+6. **PR**: Package remaining changes for upstream `cloud-gtm/my-workstation`
+
+---
+
+## Git State
+
+- **Branch**: `main`
+- **Remote**: `https://github.com/matthewmcneill/my-workstation-refactor.git`
+- **Upstream PRs**: PR #12, PR #13 open on `cloud-gtm/my-workstation`
+- **Latest commit**: `b2ec3a8` — revert DisableBasicAuth
