@@ -114,9 +114,6 @@ runuser -u "${WS_USER}" -- bash -c "
         -websocketPort ${WEB_PORT} \
         -sslOnly 0 \
         -interface 0.0.0.0 \
-        -DisableBasicAuth 1 \
-        -SecurityTypes None \
-        -BlacklistThreshold 0 \
         -xstartup ${CERT_DIR}/xstartup
 " 2>&1 &
 
