@@ -11,18 +11,18 @@ The framework is split into **4 phases**, each owned by a specific persona:
 ```
  ┌─────────────────────────────────────────────────────────────────────────┐
  │ Phase 1: Admin Bootstrap (Project Admin — run once)                     │
- │  • Enables GCP APIs                                                    │
- │  • Grants 9 fine-grained IAM roles to Tenant User                      │
+ │  • Enables GCP APIs                                                     │
+ │  • Grants 9 fine-grained IAM roles to Tenant User                       │
  │  • Creates Service Accounts (workstation, Cloud Build, Scheduler)       │
- │  • Creates empty GitHub PAT Secret in Secret Manager                   │
+ │  • Creates empty GitHub PAT Secret in Secret Manager                    │
  └────────────────────────────────┬────────────────────────────────────────┘
                                   │
                                   ▼
  ┌─────────────────────────────────────────────────────────────────────────┐
  │ Phase 2: User Foundation (Tenant User — run once)                       │
- │  • VPC + Subnet + Cloud Router + Cloud NAT                             │
- │  • Cloud Workstations Cluster                                          │
- │  • Artifact Registry repository (workstation-images)                   │
+ │  • VPC + Subnet + Cloud Router + Cloud NAT                              │
+ │  • Cloud Workstations Cluster                                           │
+ │  • Artifact Registry repository (workstation-images)                    │
  └────────────────────────────────┬────────────────────────────────────────┘
                                   │
               ┌───────────────────┼───────────────────┐

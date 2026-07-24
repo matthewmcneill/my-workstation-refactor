@@ -9,18 +9,18 @@ To align with the Principle of Least Privilege, strict separation of concerns, a
 ```
  ┌─────────────────────────────────────────────────────────────────────────────┐
  │ Phase 1: Admin Bootstrap (Project Admin)                                    │
- │  • Enables GCP APIs                                                        │
- │  • Grants 9 fine-grained IAM roles to Tenant User                          │
- │  • Creates runtime Service Account (`my-workstation-sa`)                   │
- │  • Creates GitHub PAT Secret (`github-pat-secret`)                         │
+ │  • Enables GCP APIs                                                         │
+ │  • Grants 9 fine-grained IAM roles to Tenant User                           │
+ │  • Creates runtime Service Account (`my-workstation-sa`)                    │
+ │  • Creates GitHub PAT Secret (`github-pat-secret`)                          │
  └──────────────────────────────────────┬──────────────────────────────────────┘
                                         │ (IAM & Secrets Established)
                                         ▼
  ┌─────────────────────────────────────────────────────────────────────────────┐
  │ Phase 2: User Foundation (Tenant User)                                      │
- │  • Provisions VPC (`workstation-vpc`), Subnet, Cloud Router & NAT          │
- │  • Provisions Cloud Workstation Cluster (`workstation-cluster`)            │
- │  • Provisions Artifact Registry Repo (`workstation-images`) (NO CI/CD)     │
+ │  • Provisions VPC (`workstation-vpc`), Subnet, Cloud Router & NAT           │
+ │  • Provisions Cloud Workstation Cluster (`workstation-cluster`)             │
+ │  • Provisions Artifact Registry Repo (`workstation-images`) (NO CI/CD)      │
  └───────────────────┬─────────────────────────────────────┬───────────────────┘
                      │                                     │
                      │ (Network & Cluster Discovered)      │ (Registry Target)
