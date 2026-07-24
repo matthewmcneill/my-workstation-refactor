@@ -4,12 +4,13 @@ set -euo pipefail
 show_help() {
     echo "Usage: $0 [OPTIONS]"
     echo ""
-    echo "Builds the CE Workstation custom image and optionally sets up"
-    echo "automated CI/CD (Cloud Build trigger + weekly scheduler)."
+    echo "Sets up CI/CD automation (Cloud Build trigger + weekly scheduler) and then"
+    echo "triggers the first image build through the pipeline. Use --skip-cicd to"
+    echo "perform a manual one-off build without CI/CD setup."
     echo ""
     echo "Options:"
     echo "  -h, --help               Show this help message"
-    echo "  --skip-cicd              Build image only, skip CI/CD automation setup"
+    echo "  --skip-cicd              Manual one-off build without CI/CD setup (default: set up CI/CD first, then trigger build through pipeline)"
     echo "  --auto-approve           Skip interactive confirmation prompts"
     echo "  --dry-run                Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <PROJECT_ID>   GCP Project ID (default: auto-detect)"
@@ -18,13 +19,13 @@ show_help() {
     echo "  --github-branch <BRANCH> Branch to trigger builds on (default: main)"
     echo ""
     echo "Examples:"
-    echo "  # Interactive mode"
+    echo "  # Interactive mode (sets up CI/CD, then triggers build)"
     echo "  $0"
     echo ""
-    echo "  # Image build only (headless)"
+    echo "  # Manual image build only, no CI/CD (headless)"
     echo "  $0 --skip-cicd --project my-project --region europe-west2 --auto-approve"
     echo ""
-    echo "  # Full CI/CD setup (headless — run user-configure-github-cicd.sh first)"
+    echo "  # Full CI/CD setup + pipeline-triggered build (headless — run user-configure-github-cicd.sh first)"
     echo "  $0 --project my-project --region europe-west2 --github-repo https://github.com/my-org/my-repo --github-branch main --auto-approve"
     echo ""
 }
@@ -175,9 +176,9 @@ fi
 
 if [ "$AUTO_APPROVE" = false ]; then
     if [ "$SKIP_CICD" = true ]; then
-        read -rp "Proceed with image build? [Y/n]: " confirm
+        read -rp "Proceed with manual image build? [Y/n]: " confirm
     else
-        read -rp "Proceed with image build and CI/CD setup? [Y/n]: " confirm
+        read -rp "Proceed with CI/CD setup and pipeline-triggered build? [Y/n]: " confirm
     fi
     if [[ "${confirm:-Y}" =~ ^[Nn]$ ]]; then
         echo "Aborted."
@@ -185,34 +186,13 @@ if [ "$AUTO_APPROVE" = false ]; then
     fi
 fi
 
-# Step 3: Build & Push Image
+# Common variables used by both paths
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
 SHORT_SHA=$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "manual")
 
-if [ "$DRY_RUN" = true ]; then
-    echo "[DRY-RUN] Would run: gcloud builds submit ${REPO_ROOT} --config=custom-images/ce-workstation/image/cloudbuild.yaml --substitutions=_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA} --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --project=${project_id} --region=${region}"
-else
-    echo "Building CE Workstation image..."
-    gcloud builds submit "${REPO_ROOT}" \
-      --config="custom-images/ce-workstation/image/cloudbuild.yaml" \
-      --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
-      --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
-      --project="${project_id}" \
-      --region="${region}"
-fi
-
-echo "Verifying image in Artifact Registry..."
-gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
-  --filter="package~ce-workstation" \
-  --project="${project_id}" \
-  --format="table(package,version,createTime)" \
-  --limit=3
-
-echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
-
-# Step 4: CI/CD Setup (skip if --skip-cicd)
+# Step 3: CI/CD Setup (skip if --skip-cicd)
 if [ "$SKIP_CICD" = false ]; then
     echo ""
     echo "--- Setting up CI/CD automation ---"
@@ -305,7 +285,60 @@ if [ "$SKIP_CICD" = false ]; then
               --project="${project_id}"
         fi
     fi
+
+    echo ""
+    echo "✅ CI/CD automation setup complete."
 fi
+
+# Step 4: Build Image
+if [ "$SKIP_CICD" = false ]; then
+    # CI/CD path: trigger build via the Cloud Build trigger
+    TRIGGER_NAME="ce-workstation-build"
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would trigger build via CI/CD pipeline: gcloud builds triggers run ${TRIGGER_NAME} --region=${region} --branch=${github_branch} --project=${project_id}"
+    else
+        echo "Triggering image build via CI/CD pipeline..."
+        TRIGGER_ID=$(gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" --format="value(id)")
+        gcloud builds triggers run "${TRIGGER_NAME}" \
+          --region="${region}" \
+          --branch="${github_branch}" \
+          --project="${project_id}"
+
+        echo "Build triggered via CI/CD pipeline. Waiting for completion..."
+        sleep 5
+        BUILD_ID=$(gcloud builds list --project="${project_id}" --region="${region}" --filter="buildTriggerId=${TRIGGER_ID}" --limit=1 --format="value(id)")
+        if [ -n "$BUILD_ID" ]; then
+            echo "Build ID: ${BUILD_ID}"
+            echo "Streaming build logs..."
+            gcloud builds log "${BUILD_ID}" --project="${project_id}" --region="${region}" --stream 2>/dev/null || \
+                echo "Note: Log streaming ended. Check build status in Cloud Console."
+        else
+            echo "⚠️  Could not determine build ID. Check Cloud Build console for status."
+        fi
+    fi
+else
+    # Manual build path: gcloud builds submit
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud builds submit ${REPO_ROOT} --config=custom-images/ce-workstation/image/cloudbuild.yaml --substitutions=_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA} --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --project=${project_id} --region=${region}"
+    else
+        echo "Building CE Workstation image (manual build)..."
+        gcloud builds submit "${REPO_ROOT}" \
+          --config="custom-images/ce-workstation/image/cloudbuild.yaml" \
+          --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
+          --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+          --project="${project_id}" \
+          --region="${region}"
+    fi
+fi
+
+echo "Verifying image in Artifact Registry..."
+gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
+  --filter="package~ce-workstation" \
+  --project="${project_id}" \
+  --format="table(package,version,createTime)" \
+  --limit=3
+
+echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
 
 # Step 5: Summary
 echo ""
