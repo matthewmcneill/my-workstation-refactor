@@ -1,0 +1,189 @@
+FROM ghcr.io/astral-sh/uv:latest AS uv-source
+FROM oven/bun:latest AS bun-source
+
+FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/base:latest
+
+# ── Docker LABEL taxonomy for auto-discovery by user-create-workstation.sh ──
+LABEL com.google.cloud.workstations.port="80"
+LABEL com.google.cloud.workstations.machine_type="e2-standard-4"
+LABEL com.google.cloud.workstations.idle_timeout="21600"
+LABEL com.google.cloud.workstations.disk_size="100"
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ── 1. Desktop environment: XFCE4 (lightweight) ──
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        xfce4 \
+        xfce4-terminal \
+        xfce4-whiskermenu-plugin \
+        dbus-x11 \
+        x11-xserver-utils \
+        xdg-utils \
+        libnotify4 \
+        at-spi2-core \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 2. KasmVNC (open-source VNC server with built-in web client) ──
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libnss3 \
+        libxrandr2 \
+        libxdamage1 \
+        libxfixes3 \
+        libxtst6 \
+        libgbm1 \
+        libdrm2 \
+        libasound2t64 \
+        libatk-bridge2.0-0 \
+        libcups2 \
+        libpango-1.0-0 \
+        libpangocairo-1.0-0 \
+        libgtk-3-0t64 \
+    && wget -qO /tmp/kasmvnc.deb \
+        "https://github.com/kasmtech/KasmVNC/releases/download/v1.4.0/kasmvncserver_noble_1.4.0_amd64.deb" \
+    && (dpkg -i /tmp/kasmvnc.deb || apt-get install -f -y) \
+    && rm -f /tmp/kasmvnc.deb \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 3. Node.js LTS (base-editor does NOT include Node.js, unlike code-oss) ──
+RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
+    && apt-get install -y nodejs \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 4. Terraform + Packer via HashiCorp apt repo ──
+RUN wget -qO- https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list \
+    && apt-get update && apt-get install -y packer terraform \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 5. CE tooling superset (all tools from CE workstation) ──
+# NOTE: Gemini CLI removed — deprecated June 18 2026, replaced by AGY CLI
+RUN npm install -g firebase-tools \
+    && \
+    # AGY CLI
+    curl -fsSL https://antigravity.google/cli/install.sh | bash \
+    && \
+    # k9s
+    wget -q https://github.com/derailed/k9s/releases/latest/download/k9s_linux_amd64.deb \
+    && dpkg -i k9s_linux_amd64.deb && rm k9s_linux_amd64.deb \
+    && \
+    # glab CLI
+    wget -q https://gitlab.com/gitlab-org/cli/-/releases/v1.80.4/downloads/glab_1.80.4_linux_amd64.deb \
+    && dpkg -i glab_1.80.4_linux_amd64.deb && rm glab_1.80.4_linux_amd64.deb \
+    && \
+    # GitHub CLI apt repo
+    mkdir -p -m 755 /etc/apt/keyrings \
+    && out=$(mktemp) && wget -nv -O$out https://cli.github.com/packages/githubcli-archive-keyring.gpg \
+    && cat $out | tee /etc/apt/keyrings/githubcli-archive-keyring.gpg > /dev/null \
+    && chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg \
+    && mkdir -p -m 755 /etc/apt/sources.list.d \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    && \
+    # Azure CLI
+    curl -sL https://aka.ms/InstallAzureCLIDeb | bash \
+    && \
+    # AWS CLI
+    curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
+    && unzip -q awscliv2.zip && ./aws/install && rm -rf awscliv2.zip aws/ \
+    && \
+    # Pulumi
+    curl -fsSL https://get.pulumi.com/ | bash \
+    && mv ~/.pulumi/bin/* /usr/local/bin \
+    && \
+    # System packages + gh CLI
+    apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
+        btop \
+        curl \
+        wget \
+        gnupg2 \
+        software-properties-common \
+        unzip \
+        gnupg \
+        direnv \
+        jq \
+        yq \
+        yamllint \
+        keychain \
+        tcpdump \
+        stow \
+        zstd \
+        zsh \
+        python-is-python3 \
+        xz-utils \
+        shellcheck \
+        htop \
+        moreutils \
+        gettext-base \
+        gh \
+        dotnet-sdk-10.0 \
+        xclip \
+    && apt-get remove --purge --auto-remove -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && \
+    # Ollama (must come after zstd)
+    curl -fsSL https://ollama.com/install.sh | sh \
+    && \
+    # Kustomize
+    curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash \
+    && mv kustomize /usr/local/bin/
+
+COPY --from=uv-source /uv /usr/local/bin/uv
+COPY --from=uv-source /uvx /usr/local/bin/uvx
+COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
+
+# ── 6. Antigravity 2.0 desktop app (Electron) ──
+# Installed via apt repo from us-central1-apt.pkg.dev
+RUN mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg \
+        | gpg --dearmor --yes -o /etc/apt/keyrings/antigravity-repo-key.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/antigravity-repo-key.gpg] https://us-central1-apt.pkg.dev/projects/antigravity-auto-updater-dev/ antigravity-debian main" \
+        | tee /etc/apt/sources.list.d/antigravity.list > /dev/null \
+    && apt-get update \
+    && apt-get install -y antigravity \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 7. Desktop GUI applications ──
+RUN apt-get update \
+    && \
+    # VS Code (official .deb) — ready for the upcoming Antigravity VS Code extension
+    wget -qO /tmp/vscode.deb "https://code.visualstudio.com/sha/download?build=stable&os=linux-deb-x64" \
+    && dpkg -i /tmp/vscode.deb || apt-get install -f -y \
+    && rm /tmp/vscode.deb \
+    && \
+    # Google Chrome
+    wget -qO /tmp/chrome.deb "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb" \
+    && dpkg -i /tmp/chrome.deb || apt-get install -f -y \
+    && rm /tmp/chrome.deb \
+    && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ── 8. Container-safe patches for Electron/Chrome apps ──
+# Chrome wrapper: inject --no-sandbox --disable-gpu into the wrapper script
+# This is the ONLY reliable injection point — .desktop flags don't apply to
+# programmatic launches (xdg-open, Antigravity OAuth flow, etc.)
+RUN sed -i 's|exec -a "$0" "$HERE/chrome" "$@"|exec -a "$0" "$HERE/chrome" --no-sandbox --disable-gpu "$@"|' \
+        /opt/google/chrome/google-chrome \
+    # Antigravity .desktop: add --no-sandbox --disable-gpu to Exec lines
+    && sed -i 's|Exec=/usr/share/antigravity/antigravity|Exec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu|g' \
+        /usr/share/applications/antigravity.desktop \
+    # Chrome .desktop: add --no-sandbox to Exec lines (--disable-gpu via wrapper)
+    && sed -i 's|Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --no-sandbox|g' \
+        /usr/share/applications/google-chrome.desktop \
+    # Set Chrome as default browser
+    && update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true \
+    && update-alternatives --set gnome-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
+
+# ── 9. Wallpaper + default browser MIME types ──
+COPY assets/antigravity_background.jpg /usr/share/backgrounds/
+
+# System-wide default MIME handlers (Chrome for http/https)
+RUN mkdir -p /etc/xdg \
+    && printf '[Default Applications]\n\
+x-scheme-handler/http=google-chrome.desktop\n\
+x-scheme-handler/https=google-chrome.desktop\n\
+x-scheme-handler/about=google-chrome.desktop\n\
+text/html=google-chrome.desktop\n' > /etc/xdg/mimeapps.list
+
+# ── 10. Startup scripts for workstation boot ──
+COPY scripts/*.sh /etc/workstation-startup.d/
+RUN chmod +x /etc/workstation-startup.d/*.sh
