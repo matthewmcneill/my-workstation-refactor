@@ -1,3 +1,6 @@
+FROM ghcr.io/astral-sh/uv:latest AS uv-source
+FROM oven/bun:latest AS bun-source
+
 FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/base:latest
 
 # ── Docker LABEL taxonomy for auto-discovery by user-create-workstation.sh ──
@@ -84,7 +87,7 @@ RUN npm install -g firebase-tools \
     && \
     # Pulumi
     curl -fsSL https://get.pulumi.com/ | bash \
-    && mv ~/.pulumi/bin/* /usr/bin \
+    && mv ~/.pulumi/bin/* /usr/local/bin \
     && \
     # System packages + gh CLI
     apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends \
@@ -111,25 +114,22 @@ RUN npm install -g firebase-tools \
         moreutils \
         gettext-base \
         gh \
+        dotnet-sdk-10.0 \
+        xclip \
     && apt-get remove --purge --auto-remove -y \
     && rm -rf /var/lib/apt/lists/* \
     && \
     # Ollama (must come after zstd)
     curl -fsSL https://ollama.com/install.sh | sh \
     && \
-    # uv (Python package manager)
-    pip install --break-system-packages uv \
-    && \
     # Kustomize
     curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash \
-    && mv kustomize /usr/local/bin/ \
-    && \
-    # Bun
-    wget -q https://github.com/oven-sh/bun/releases/latest/download/bun-linux-x64.zip -O bun.zip \
-    && unzip -q bun.zip bun-linux-x64/bun \
-    && mv bun-linux-x64/bun /usr/local/bin/ \
-    && chmod +x /usr/local/bin/bun \
-    && rm bun.zip && rmdir bun-linux-x64
+    && mv kustomize /usr/local/bin/
+
+COPY --from=uv-source /uv /usr/local/bin/uv
+COPY --from=uv-source /uvx /usr/local/bin/uvx
+COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
 # ── 6. Antigravity 2.0 desktop app (Electron) ──
 # Installed via apt repo from us-central1-apt.pkg.dev
