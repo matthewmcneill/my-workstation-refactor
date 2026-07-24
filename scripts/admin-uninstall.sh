@@ -36,9 +36,8 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-# Prerequisite checks
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 echo "=== Admin Bootstrap Uninstallation ==="
 
@@ -82,7 +81,7 @@ if [ ! -d ".terraform" ]; then
         fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
-            terraform init -backend-config="bucket=${state_bucket}"
+            terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
         else
             echo "Cannot destroy without state. Exiting."
             exit 1
@@ -96,22 +95,22 @@ else
         project_id="$OPT_PROJECT"
         state_bucket="${project_id}-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
-        terraform init -backend-config="bucket=${state_bucket}"
+        terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
     elif [ -f "terraform.tfvars" ]; then
         project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
         state_bucket="${project_id}-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
-        terraform init -backend-config="bucket=${state_bucket}"
+        terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
     else
         echo "Initializing Terraform (Local fallback)..."
-        terraform init
+        terraform init || { echo >&2 "❌ terraform init failed"; exit 1; }
     fi
 fi
 
 echo "Destroying Admin Bootstrap Infrastructure..."
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] terraform plan -destroy (instead of destroy):"
-    terraform plan -destroy -input=false
+    terraform plan -destroy -input=false || { echo >&2 "❌ terraform plan failed"; exit 1; }
 else
-    terraform destroy $AUTO_APPROVE
+    terraform destroy $AUTO_APPROVE || { echo >&2 "❌ terraform destroy failed"; exit 1; }
 fi

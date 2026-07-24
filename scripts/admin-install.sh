@@ -52,38 +52,8 @@ validate_argolis_email() {
 
 echo "=== Admin Bootstrap Installation ==="
 
-# Check dependencies — auto-install Terraform if missing
-# Note: Cloud Shell has a terraform shim that prints install instructions but
-# doesn't actually fail. We must verify terraform actually works, not just exists.
-if ! terraform version &>/dev/null; then
-    echo "Terraform not found (or is a non-functional shim). Attempting to install..."
-    if [[ "$(uname)" == "Darwin" ]]; then
-        # macOS — use Homebrew
-        if command -v brew &>/dev/null; then
-            brew tap hashicorp/tap && brew install hashicorp/tap/terraform
-        else
-            echo >&2 "Error: Terraform is required. Install Homebrew first (https://brew.sh) or install Terraform manually: https://developer.hashicorp.com/terraform/install"
-            exit 1
-        fi
-    elif [[ "$(uname)" == "Linux" ]]; then
-        # Linux — use HashiCorp apt repo
-        sudo apt-get update -qq && sudo apt-get install -y -qq gnupg software-properties-common
-        wget -qO- https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg >/dev/null
-        echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
-        sudo apt-get update -qq && sudo apt-get install -y terraform
-    else
-        echo >&2 "Error: Terraform is required but not installed. Please install from: https://developer.hashicorp.com/terraform/install"
-        exit 1
-    fi
-    # Verify the install actually worked (not a shim)
-    if ! terraform version &>/dev/null; then
-        echo >&2 "Error: Terraform installation failed or is still a non-functional shim."
-        echo >&2 "Please install manually: https://developer.hashicorp.com/terraform/install"
-        exit 1
-    fi
-    echo "✅ Terraform $(terraform version -json 2>/dev/null | grep terraform_version | cut -d'"' -f4) installed."
-fi
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK: https://cloud.google.com/sdk/docs/install"; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 # Detect current user and derive default project name
 current_user=$(gcloud config get-value account 2>/dev/null | cut -d@ -f1)

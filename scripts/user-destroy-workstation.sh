@@ -50,9 +50,8 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-# Prerequisite checks
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 echo "=== Destroy Cloud Workstation ==="
 
@@ -149,7 +148,7 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
     fi
 fi
 
-            terraform init -backend-config="bucket=${ws_state_bucket}"
+            terraform init -backend-config="bucket=${ws_state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
         else
             echo "Cannot destroy without state. Exiting."
             exit 1
@@ -160,16 +159,16 @@ fi
     fi
 else
     echo "Initializing Terraform..."
-    terraform init -backend-config="bucket=${ws_state_bucket}"
+    terraform init -backend-config="bucket=${ws_state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
 fi
 
 echo "Destroying Terraform..."
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] terraform plan -destroy (instead of destroy):"
-    terraform plan -destroy -input=false
+    terraform plan -destroy -input=false || { echo >&2 "❌ terraform plan failed"; exit 1; }
 else
     # shellcheck disable=SC2086
-    terraform destroy $AUTO_APPROVE
+    terraform destroy $AUTO_APPROVE || { echo >&2 "❌ terraform destroy failed"; exit 1; }
 fi
 
 if [ -n "$project_id" ]; then
