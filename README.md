@@ -1,69 +1,243 @@
-# My Workstation - built for CE by CE :)
+# My Workstation v2 — Built for CE by CE :)
 
-This Terraform configuration provisions a complete, Argolis compliant, Cloud Workstation environment with all the tools you'd typically need in CE in the base image. It includes:
+A modular, Argolis-compliant Infrastructure-as-Code (IaC) framework for deploying and managing Google Cloud Workstations. Supports multiple concurrent workstation instances, custom container images with automatic hardware discovery, and least-privilege security boundaries.
 
--   A weekly Cloud Scheduler driven Cloud Build job to build a custom Cloud Workstation Docker image based on the latest code-oss and push it to an Artifact Registry repository.  It installs a wide range of [useful tools](image/Dockerfile) - **contributions welcome**!
--   All the terraform to deploy a fresh Cloud Workstation with a dedicated VPC and NAT Gateway, a persistent disk to store data and with a timeout to save costs.
+---
 
-Note that it does not today provide any machinery for userspace configuration management, that is out of scope.
+## Architecture
 
-There are a couple of manual steps required to get started:
+The framework is split into **4 phases**, each owned by a specific persona:
 
--   Make sure to create a `gcs.tfbackend` and `terraform.tfvars` for your own environment - the examples are for mine.
--   The terraform is structured to use a service account impersonation, you'll need permissions to impersonate the service account specified in `gcs.tfbackend`. **NOTE** This service account should have 'Owner' permissions on the target project for the workstation in order to deploy.
--   [Connect your GitHub repository to Google Cloud Build](https://docs.cloud.google.com/build/docs/automating-builds/github/connect-repo-github?generation=2nd-gen) in the Google Cloud Console. This is a one-time setup that cannot be automated with Terraform. (**NOTE:** it must be in the same region as the Cloud Build Trigger).  If you don't do this you will see a vague "Error creating Trigger: googleapi: Error 400: Request contains an invalid argument." when the terraform attempts to create the Cloud Build Trigger.
+```
+ ┌─────────────────────────────────────────────────────────────────────────┐
+ │ Phase 1: Admin Bootstrap (Project Admin — run once)                     │
+ │  • Enables GCP APIs                                                     │
+ │  • Grants 9 fine-grained IAM roles to Tenant User                       │
+ │  • Creates Service Accounts (workstation, Cloud Build, Scheduler)       │
+ │  • Creates empty GitHub PAT Secret in Secret Manager                    │
+ └────────────────────────────────┬────────────────────────────────────────┘
+                                  │
+                                  ▼
+ ┌─────────────────────────────────────────────────────────────────────────┐
+ │ Phase 2: User Foundation (Tenant User — run once)                       │
+ │  • VPC + Subnet + Cloud Router + Cloud NAT                              │
+ │  • Cloud Workstations Cluster                                           │
+ │  • Artifact Registry repository (workstation-images)                    │
+ └────────────────────────────────┬────────────────────────────────────────┘
+                                  │
+              ┌───────────────────┼───────────────────┐
+              ▼                                       ▼
+ ┌──────────────────────────┐          ┌──────────────────────────┐
+ │ Phase 3: Workstations    │          │ Phase 4: Image Authoring │
+ │ (Tenant User — repeat)   │          │ (Developer — independent)│
+ │                          │◄─────────│                          │
+ │  Spin up isolated WS     │  images  │  Build & push custom     │
+ │  instances, each with    │          │  container images with   │
+ │  own Terraform state     │          │  Docker LABEL metadata   │
+ └──────────────────────────┘          └──────────────────────────┘
+```
 
-## Usage
+**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 9 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
 
-1.  Navigate to the `workstation` directory:
-    ```sh
-    cd workstation
-    ```
+---
 
-2.  Initialize Terraform:
-    ```sh
-    terraform init -backend-config="gcs.tfbackend"
-    ```
+## Prerequisites
 
-3.  Create a `terraform.tfvars` file and provide values for the required variables. 
+- **GCP Project** provisioned in Argolis (e.g. `<user>-workstations`)
+- **Two personas** (or a single user acting as both for testing):
+  - **Admin** — project-level permissions to enable APIs and grant IAM roles
+  - **Tenant User** — the developer who will use the workstation
+- **Local tools:** `gcloud`, `terraform`, `bash`
+- **GitHub Classic PAT** — required only for CI/CD automation (optional for manual builds). Must have `repo` and `read:user` scopes.
 
-4.  Apply the Terraform configuration:
-    ```sh
-    terraform apply -var-file="terraform.tfvars"
-    ```
+> ⚠️ **Argolis note:** Cloud Build GitHub connections require a **classic** PAT, not a fine-grained token. Classic PATs are account-wide; see the [CI/CD setup script](scripts/user-configure-github-cicd.sh) for details.
 
-**Important Note:** After initial deployment, be sure to manually trigger the Cloud Build to build the image, otherwise the workstation won't have an image to start.
+---
 
-## Resources
+## Quick Start
 
-This configuration will create the following resources:
+### Step 1: Admin Bootstrap (Run as Project Admin)
 
-### Image Builder
--   **Artifact Registry Repository:** A Docker repository to store the built images.
--   **Cloud Build Trigger:** A trigger that starts a build when changes are pushed to the repository.
--   **Cloud Scheduler Job:** A cron job that runs the Cloud Build trigger weekly.
--   **Service Accounts and IAM Bindings:** Necessary permissions for the services to interact with each other.
+Enable APIs, create service accounts, and grant IAM roles to the tenant user:
 
-### Cloud Workstation
--   **VPC, Subnet, Router, and NAT Gateway:** A dedicated network for the Cloud Workstation.
--   **Cloud Workstation Cluster:** The cluster to host the workstation.
--   **Cloud Workstation Config:** The configuration for the workstation instance.
--   **Cloud Workstation:** The actual workstation instance.
--   **IAM Binding:** Grants the specified user access to the Cloud Workstation.
--   **Service Account User IAM Binding:** Grants `workstation_user` the `roles/iam.serviceAccountUser` on the workstation's service account.
+```bash
+./scripts/admin-install.sh
+```
 
-## Inputs
+The script will prompt for project ID, region, and tenant user email. It creates an empty Secret Manager secret (`github-pat-secret`) — the PAT is stored later during CI/CD setup (Step 4).
 
-| Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
-| tf_sa | Service Account for Terraform - you must have Service Account Token Creator IAM role for your own account. | `string` | | yes |
-| tf_project | GCP project where Terraform state is stored | `string` | | yes |
-| project_id | The Google Cloud project ID. | `string` | | yes |
-| workstation_user | The organisation user that will be granted access to the workstation. | `string` | | yes |
-| region | The Google Cloud region to deploy resources in. | `string` | `"europe-west2"` | no |
-| scheduler_region | The Google Cloud region to run Cloud Scheduler from. | `string` | `"europe-west2"` | no |
-| artifact_registry_name | The name of the Artifact Registry repository. | `string` | `"my-workstation-image"` | no |
-| github_repository | The URI of the linked GitHub repository in Google Cloud Build. | `string` | | yes |
-| machine_type | The machine type for the Cloud Workstation. | `string` | `"e2-standard-4"` | no |
-| idle_timeout | The idle timeout in seconds after which the workstation will automatically stop. | `number` | `21600` | no |
-| workstation_disk_size | The size of the persistent disk attached to the workstation. | `number` | `200` | no |
+### Step 2: User Foundation (Run as Tenant User)
+
+Deploy the shared infrastructure — VPC, NAT, workstation cluster, and Artifact Registry:
+
+```bash
+./scripts/user-foundation-install.sh
+```
+
+This runs once per project. All workstation instances share this foundation.
+
+### Step 3: Build a Custom Image (Run as Tenant User)
+
+Build the CE Workstation image and push it to Artifact Registry:
+
+```bash
+./custom-images/ce-workstation/install.sh --skip-cicd
+```
+
+Pass `--skip-cicd` for a one-off manual build, or omit it to also configure automated CI/CD (build triggers + weekly scheduler — requires Step 4 first).
+
+### Step 4: CI/CD Setup (Optional — Run as Tenant User)
+
+If you want automated image rebuilds via Cloud Build triggers and a weekly scheduler:
+
+```bash
+./scripts/user-configure-github-cicd.sh
+```
+
+This stores your GitHub PAT in Secret Manager and creates a Cloud Build GitHub connection. Then re-run the image install script without `--skip-cicd`:
+
+```bash
+./custom-images/ce-workstation/install.sh
+```
+
+### Step 5: Create a Cloud Workstation (Run as Tenant User)
+
+Spin up an isolated workstation instance:
+
+```bash
+./scripts/user-create-workstation.sh
+```
+
+The script will:
+1. Prompt for a workstation display name (e.g. "CE Dev")
+2. List all available images from Artifact Registry
+3. Extract Docker `LABEL` metadata from the selected image to auto-configure machine type, disk size, idle timeout, and port
+4. Create isolated Terraform state under `terraform/active-workstations/<name>/`
+
+You can create multiple workstations — each is fully independent.
+
+---
+
+## Available Images
+
+| Image | Description | Port | Machine | Disk |
+|-------|-------------|------|---------|------|
+| **`ce-workstation`** | Browser-based Code OSS with CE developer tooling (terraform, gcloud, gh, etc.) | 80 | e2-standard-4 | 100 GB |
+| **`antigravity-workstation`** | Full GUI desktop (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, Chrome, and all CE tooling | 80 | e2-standard-4 | 100 GB |
+
+Hardware requirements are embedded as Docker `LABEL` metadata in each image's Dockerfile. When you create a workstation, the scripts extract these labels automatically — no manual configuration needed.
+
+See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to build your own custom images.
+
+---
+
+## Repository Structure
+
+```
+.
+├── scripts/
+│   ├── admin-install.sh              # Phase 1: Deploy Admin Bootstrap
+│   ├── admin-uninstall.sh            # Phase 1: Teardown
+│   ├── user-foundation-install.sh    # Phase 2: Deploy User Foundation
+│   ├── user-foundation-uninstall.sh  # Phase 2: Teardown
+│   ├── user-create-workstation.sh    # Phase 3: Create workstation instance
+│   ├── user-destroy-workstation.sh   # Phase 3: Destroy workstation instance
+│   ├── user-configure-github-cicd.sh # CI/CD: GitHub PAT + Cloud Build connection
+│   └── nuke-all.sh                   # Complete teardown (supports --skip-admin)
+├── terraform/
+│   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts)
+│   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Cluster, Registry)
+│   ├── workstation/                  # Phase 3 reusable workstation module
+│   └── active-workstations/          # Phase 3 per-instance state (created dynamically)
+├── custom-images/
+│   ├── ce-workstation/               # CE developer image (Code OSS)
+│   │   ├── install.sh               # Build + optional CI/CD setup
+│   │   ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│   │   └── README.md
+│   └── antigravity-workstation/      # GUI desktop image (XFCE4 + KasmVNC)
+│       ├── install.sh               # Build + optional CI/CD setup
+│       ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│       └── README.md
+└── docs/
+    ├── architecture/
+    │   ├── workstation_scripts_architecture.md  # 4-phase architecture spec
+    │   ├── adr_iam_role_rationale.md            # IAM role justification
+    │   └── admin_bootstrap_test_plan.md         # End-to-end test plan
+    └── contributing/
+        └── image-authoring-guide.md             # Custom image authoring guide
+```
+
+---
+
+## Lifecycle & Teardown
+
+### Idle Timeout
+
+Workstations auto-stop after the idle timeout configured in their Docker `LABEL` metadata (default: 6 hours). This prevents unnecessary compute costs.
+
+### Destroy a Single Workstation
+
+```bash
+./scripts/user-destroy-workstation.sh <workstation_name>
+```
+
+This destroys only the named workstation and its state — other workstations and foundation infrastructure are unaffected.
+
+### Tear Down User Space (Keep Admin Bootstrap)
+
+Destroy all workstations and foundation, but keep IAM roles and service accounts for a clean re-deploy:
+
+```bash
+./scripts/nuke-all.sh --skip-admin
+```
+
+### Phased Manual Teardown
+
+```bash
+# 1. Destroy each workstation
+./scripts/user-destroy-workstation.sh <name>
+
+# 2. Destroy foundation (VPC, cluster, registry)
+./scripts/user-foundation-uninstall.sh
+
+# 3. Destroy admin bootstrap (IAM, service accounts, secrets)
+./scripts/admin-uninstall.sh
+```
+
+### Complete Teardown
+
+Destroy everything in reverse order — workstations, foundation, and admin bootstrap:
+
+```bash
+./scripts/nuke-all.sh
+```
+
+Pass `-y` or `--auto-approve` to skip interactive prompts. Add `--delete-state` to also remove GCS state buckets.
+
+---
+
+## Script Reference
+
+All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `--region` overrides.
+
+| Script | Phase | Purpose |
+|--------|-------|---------|
+| `admin-install.sh` | 1 | Enable APIs, create SAs, grant IAM roles |
+| `admin-uninstall.sh` | 1 | Reverse admin bootstrap |
+| `user-foundation-install.sh` | 2 | Deploy VPC, NAT, cluster, Artifact Registry |
+| `user-foundation-uninstall.sh` | 2 | Destroy foundation infrastructure |
+| `user-create-workstation.sh` | 3 | Interactive workstation provisioning with image discovery |
+| `user-destroy-workstation.sh` | 3 | Destroy a specific workstation instance |
+| `user-configure-github-cicd.sh` | CI/CD | Store GitHub PAT + create Cloud Build connection |
+| `nuke-all.sh` | All | Full teardown (`--skip-admin`, `--delete-state`) |
+| `ce-workstation/install.sh` | 4 | Build CE image + optional CI/CD triggers |
+| `antigravity-workstation/install.sh` | 4 | Build Antigravity image + optional CI/CD triggers |
+
+---
+
+## Documentation
+
+- [**Architecture Specification**](docs/architecture/workstation_scripts_architecture.md) — detailed 4-phase architecture with resource inventory
+- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 9 IAM role grants
+- [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
+- [**End-to-End Test Plan**](docs/architecture/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
