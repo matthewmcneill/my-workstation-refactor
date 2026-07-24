@@ -63,13 +63,6 @@ network:
     pem_key: ${CERT_DIR}/self.key
   udp:
     public_ip: auto
-security:
-  authentication:
-    basic_auth:
-      enabled: false
-  brute_force_protection:
-    blacklist_threshold: 0
-    blacklist_timeout: 0
 YAML
 
 # ── Create xstartup to launch XFCE4 ──
