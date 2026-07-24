@@ -44,6 +44,16 @@ echo "=== Admin Bootstrap Uninstallation ==="
 
 cd "$(dirname "$0")/../terraform/admin-bootstrap"
 
+# ADC fallback: use gcloud access token if Application Default Credentials not available
+if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
+    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
+    if [ ! -f "$adc_file" ]; then
+        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
+        export GOOGLE_OAUTH_ACCESS_TOKEN
+        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+    fi
+fi
+
 if [ ! -d ".terraform" ]; then
     # Attempt to re-sync from GCS (e.g. fresh clone after Cloud Shell wipe)
     if [ -n "$OPT_PROJECT" ]; then
@@ -72,17 +82,6 @@ if [ ! -d ".terraform" ]; then
         fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
-
-# ADC fallback: use gcloud access token if Application Default Credentials not available
-if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
-    adc_file="${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/application_default_credentials.json"
-    if [ ! -f "$adc_file" ]; then
-        echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
-        export GOOGLE_OAUTH_ACCESS_TOKEN
-        GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
-    fi
-fi
-
             terraform init -backend-config="bucket=${state_bucket}"
         else
             echo "Cannot destroy without state. Exiting."
