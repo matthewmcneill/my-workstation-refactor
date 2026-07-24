@@ -81,7 +81,7 @@ if [ ! -d ".terraform" ]; then
         fi
         if [[ "${resync:-Y}" =~ ^[Yy]$ ]]; then
             echo "Re-initializing Terraform..."
-            terraform init -backend-config="bucket=${state_bucket}"
+            terraform init -reconfigure -backend-config="bucket=${state_bucket}"
         else
             echo "Cannot destroy without state. Exiting."
             exit 1
@@ -95,15 +95,15 @@ else
         project_id="$OPT_PROJECT"
         state_bucket="${project_id}-foundation-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
-        terraform init -backend-config="bucket=${state_bucket}"
+        terraform init -reconfigure -backend-config="bucket=${state_bucket}"
     elif [ -f "terraform.tfvars" ]; then
         project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
         state_bucket="${project_id}-foundation-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
-        terraform init -backend-config="bucket=${state_bucket}"
+        terraform init -reconfigure -backend-config="bucket=${state_bucket}"
     else
         echo "Initializing Terraform (Local fallback)..."
-        terraform init
+        terraform init -reconfigure
     fi
 fi
 

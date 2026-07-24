@@ -148,7 +148,7 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
     fi
 fi
 
-            terraform init -backend-config="bucket=${ws_state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
+            terraform init -reconfigure -backend-config="bucket=${ws_state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
         else
             echo "Cannot destroy without state. Exiting."
             exit 1
