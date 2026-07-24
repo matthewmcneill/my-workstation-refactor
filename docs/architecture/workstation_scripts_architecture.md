@@ -10,7 +10,7 @@ To align with the Principle of Least Privilege, strict separation of concerns, a
  ┌─────────────────────────────────────────────────────────────────────────────┐
  │ Phase 1: Admin Bootstrap (Project Admin)                                    │
  │  • Enables GCP APIs                                                         │
- │  • Grants 9 fine-grained IAM roles to Tenant User                           │
+ │  • Grants 10 fine-grained IAM roles to Tenant User                          │
  │  • Creates runtime Service Account (`my-workstation-sa`)                    │
  │  • Creates GitHub PAT Secret (`github-pat-secret`)                          │
  └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -42,7 +42,7 @@ To align with the Principle of Least Privilege, strict separation of concerns, a
 * **Persona:** Project Administrator / Owner
 * **State Bucket:** `${project_id}-tfstate`
 * **Automation Script:** `scripts/admin-install.sh` / `scripts/admin-uninstall.sh`
-* **Scope:** Enables core GCP APIs, provisions project-level IAM bindings (granting 9 fine-grained roles to the tenant user), creates the runtime service account (`my-workstation-sa`), and creates Secret Manager secret (`github-pat-secret`) for fine-grained GitHub access tokens.
+* **Scope:** Enables core GCP APIs (including AI Platform for Antigravity 2.0), provisions project-level IAM bindings (granting 10 fine-grained roles to the tenant user), creates the runtime service account (`my-workstation-sa`), and creates Secret Manager secret (`github-pat-secret`) for fine-grained GitHub access tokens.
 
 ### Phase 2 — User Foundation (`terraform/user-foundation`)
 * **Persona:** Tenant User

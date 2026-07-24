@@ -93,3 +93,10 @@ resource "google_project_iam_member" "tenant_policy_admin" {
   role    = "roles/workstations.admin"
   member  = "user:${var.workstation_user}"
 }
+
+#### Grant Tenant User AI Platform access for Antigravity 2.0 ####
+resource "google_project_iam_member" "tenant_aiplatform_user" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "user:${var.workstation_user}"
+}
