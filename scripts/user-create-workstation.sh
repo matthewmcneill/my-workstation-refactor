@@ -178,13 +178,26 @@ artifact_registry_name="${OPT_REGISTRY_NAME:-my-workstation-image}"
 
 echo "Discovering images..."
 
+# Google standard predefined images
+GOOGLE_REPO="us-central1-docker.pkg.dev/cloud-workstations-images/predefined"
 declare -a MENU_IMAGES
-MENU_IMAGES=(
-    "us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest"
-    "us-central1-docker.pkg.dev/cloud-workstations-images/predefined/base-editor:latest"
-)
+declare -a MENU_LABELS
+add_image() { MENU_IMAGES+=("$1"); MENU_LABELS+=("$2"); }
 
-# Fetch custom images
+# Standard Google images
+add_image "${GOOGLE_REPO}/code-oss:latest"            "Code OSS (VS Code) — Browser-based IDE"
+add_image "${GOOGLE_REPO}/base-editor:latest"          "Base Editor — Minimal with terminal"
+add_image "${GOOGLE_REPO}/intellij-ultimate:latest"    "IntelliJ IDEA Ultimate"
+add_image "${GOOGLE_REPO}/pycharm:latest"              "PyCharm Professional"
+add_image "${GOOGLE_REPO}/webstorm:latest"             "WebStorm"
+add_image "${GOOGLE_REPO}/phpstorm:latest"             "PhpStorm"
+add_image "${GOOGLE_REPO}/rider:latest"                "Rider"
+add_image "${GOOGLE_REPO}/rubymine:latest"             "RubyMine"
+add_image "${GOOGLE_REPO}/goland:latest"               "GoLand"
+add_image "${GOOGLE_REPO}/clion:latest"                "CLion"
+STANDARD_COUNT=${#MENU_IMAGES[@]}
+
+# Fetch custom images from project Artifact Registry
 custom_images=()
 if gcloud artifacts repositories describe "${artifact_registry_name}" --project="${project_id}" --location="${region}" >/dev/null 2>&1; then
     while IFS= read -r line; do
@@ -195,18 +208,29 @@ if gcloud artifacts repositories describe "${artifact_registry_name}" --project=
 fi
 
 for img in "${custom_images[@]}"; do
-    MENU_IMAGES+=("$img")
+    # Derive a friendly name from the image path (last segment)
+    label=$(echo "$img" | rev | cut -d'/' -f1 | rev)
+    add_image "${img}:latest" "Custom: ${label}"
 done
 
 if [ -n "$OPT_IMAGE" ]; then
     selected_image="$OPT_IMAGE"
     echo "Using image: ${selected_image}"
 else
+    echo ""
     echo "Select an image:"
+    echo ""
     i=1
-    for img in "${MENU_IMAGES[@]}"; do
-        echo "$i) $img"
-        ((i++))
+    if [ ${#custom_images[@]} -gt 0 ]; then
+        echo "  -- Custom Images (your project) --"
+        for idx in $(seq $((STANDARD_COUNT)) $((${#MENU_IMAGES[@]}-1))); do
+            echo "  $((idx+1))) ${MENU_LABELS[$idx]}"
+        done
+        echo ""
+    fi
+    echo "  -- Google Standard Images --"
+    for idx in $(seq 0 $((STANDARD_COUNT-1))); do
+        echo "  $((idx+1))) ${MENU_LABELS[$idx]}"
     done
 
     read -p "Enter selection [1]: " img_selection
