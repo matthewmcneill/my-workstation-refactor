@@ -31,11 +31,12 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 ├── scripts/                          # Operational automation & lifecycle scripts
 │   ├── admin-install.sh              # Deploys Phase 1 Admin Bootstrap
 │   ├── admin-uninstall.sh            # Destroys Phase 1 Admin Bootstrap
-│   ├── user-foundation-install.sh            # Deploys Phase 2 User Foundation
+│   ├── user-foundation-install.sh    # Deploys Phase 2 User Foundation
 │   ├── user-foundation-uninstall.sh  # Destroys Phase 2 User Foundation
 │   ├── user-create-workstation.sh    # Creates Phase 3 Workstation instance
 │   ├── user-destroy-workstation.sh   # Destroys Phase 3 Workstation instance
-│   └── nuke-all.sh                   # Complete teardown helper script
+│   ├── nuke-all.sh                   # Complete teardown helper script
+│   └── user-configure-github-cicd.sh # Sets up GitHub CI/CD prerequisites
 ├── terraform/
 │   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts, Secrets)
 │   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Workstation Cluster, Registry)
@@ -48,16 +49,15 @@ A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture 
 │   │   └── adr_iam_role_rationale.md            # IAM role justification & security review
 │   └── contributing/
 │       └── image-authoring-guide.md  # Custom image authoring & Docker LABEL taxonomy guide
-├── custom-images/                    # Phase 4: Custom workstation image definitions
-│   ├── ce-workstation/              # Browser-based Code OSS developer image (reference impl)
-│   │   ├── install.sh               # Builds CE image & sets up CI/CD automation
-│   │   ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
-│   │   └── README.md               # Image documentation
-│   └── antigravity-workstation/     # GUI desktop image (XFCE4 + KasmVNC + Antigravity 2.0)
-│       ├── install.sh               # Builds Antigravity image & sets up CI/CD automation
-│       ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
-│       └── README.md               # Image documentation
-└── image/                            # Reference CE workstation Docker image definition
+└── custom-images/                    # Phase 4: Custom workstation image definitions
+    ├── ce-workstation/              # Browser-based Code OSS developer image (reference impl)
+    │   ├── install.sh               # Builds CE image & sets up CI/CD automation
+    │   ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
+    │   └── README.md               # Image documentation
+    └── antigravity-workstation/     # GUI desktop image (XFCE4 + KasmVNC + Antigravity 2.0)
+        ├── install.sh               # Builds Antigravity image & sets up CI/CD automation
+        ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
+        └── README.md               # Image documentation
 ```
 
 ---

@@ -17,14 +17,14 @@ show_help() {
     echo "  --image <IMAGE_URI>           Full container image URI (skips image selection menu)"
     echo "  --user <EMAIL>                Workstation user email (default: gcloud account)"
     echo "  --cluster-name <NAME>         Override workstation cluster name (default: auto-detect or my-workstation-cluster)"
-    echo "  --registry-name <NAME>        Override Artifact Registry name (default: auto-detect or my-workstation-image)"
+    echo "  --registry-name <NAME>        Override Artifact Registry name (default: auto-detect or workstation-images)"
     echo ""
     echo "Examples:"
     echo "  # Interactive mode (prompts for everything)"
     echo "  $0"
     echo ""
     echo "  # Fully automated"
-    echo "  $0 --name 'CE Dev' --image europe-west2-docker.pkg.dev/my-project/my-workstation-image/ce-workstation --auto-approve"
+    echo "  $0 --name 'CE Dev' --image europe-west2-docker.pkg.dev/my-project/workstation-images/ce-workstation --auto-approve"
     echo ""
 }
 
@@ -174,7 +174,7 @@ if [ -z "$OPT_REGISTRY_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
     OPT_REGISTRY_NAME=$(cd "$foundation_dir" && terraform output -raw artifact_registry_name 2>/dev/null || echo "")
 fi
 cluster_name="${OPT_CLUSTER_NAME:-my-workstation-cluster}"
-artifact_registry_name="${OPT_REGISTRY_NAME:-my-workstation-image}"
+artifact_registry_name="${OPT_REGISTRY_NAME:-workstation-images}"
 
 echo "Discovering images..."
 

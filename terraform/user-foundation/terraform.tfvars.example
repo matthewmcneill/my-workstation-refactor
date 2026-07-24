@@ -1,4 +1,2 @@
-tf_sa = "terraform@am-tfstate.iam.gserviceaccount.com"
-tf_project = "am-tfstate"
-project_id = "my-workstation-123"
-workstation_user = "alex@alexmoore.altostrat.com"
+project_id = "<YOUR_PROJECT_ID>"
+region     = "europe-west2"

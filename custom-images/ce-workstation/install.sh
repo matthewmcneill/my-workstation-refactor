@@ -134,7 +134,7 @@ artifact_registry_name=""
 if [ -d "$foundation_dir/.terraform" ]; then
     artifact_registry_name=$(cd "$foundation_dir" && terraform output -raw artifact_registry_name 2>/dev/null || echo "")
 fi
-artifact_registry_name="${artifact_registry_name:-my-workstation-image}"
+artifact_registry_name="${artifact_registry_name:-workstation-images}"
 image_name="ce-workstation"
 
 current_user_email=$(gcloud config get-value account 2>/dev/null || echo "")

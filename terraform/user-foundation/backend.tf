@@ -1,5 +1,5 @@
 terraform {
   backend "gcs" {
-    prefix = "user-workspace"
+    prefix = "user-foundation"
   }
 }
