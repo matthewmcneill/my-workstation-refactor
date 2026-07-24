@@ -82,21 +82,18 @@ touch "${CERT_DIR}/.de-was-selected"
 chown -R "${WS_USER}:${WS_USER}" "${CERT_DIR}"
 
 # ── Set VNC password ──
-# Random per-boot password (ceremonial — Cloud Workstations proxy handles real auth via IAM)
-VNC_PASS=$(openssl rand -base64 12)
+# Fixed well-known password — Cloud Workstations proxy handles real auth via IAM.
+# This is only needed if KasmVNC shows a login prompt.
+VNC_PASS="workstation"
 runuser -u "${WS_USER}" -- bash -c "printf '%s\n%s\n' '${VNC_PASS}' '${VNC_PASS}' | kasmvncpasswd -u ${WS_USER} -w" 2>/dev/null || \
     echo "[080-start-desktop] WARNING: Could not set VNC password"
 
 echo ""
 echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║  KasmVNC Desktop Credentials (random per boot)              ║"
+echo "║  KasmVNC Desktop Login                                      ║"
 echo "║                                                              ║"
-echo "║  Username: ${WS_USER}"
-echo "║  Password: ${VNC_PASS}"
-echo "║                                                              ║"
-echo "║  NOTE: When connecting via Cloud Workstations proxy you      ║"
-echo "║  should NOT need these — IAM handles auth automatically.     ║"
-echo "║  Use these only if you see a KasmVNC login prompt.           ║"
+echo "║  Username: ${WS_USER}                                        ║"
+echo "║  Password: workstation                                       ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 

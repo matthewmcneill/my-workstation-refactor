@@ -404,6 +404,18 @@ echo "  Cluster: ${cluster_name}"
 echo "  Config:  ${workstation_name}-config"
 echo "  User:    ${workstation_user}"
 echo ""
+
+# Show VNC credentials for custom desktop images
+if [[ "${selected_image}" == *"antigravity"* ]]; then
+    echo "╔══════════════════════════════════════════════════════════════╗"
+    echo "║  KasmVNC Desktop Login (if prompted)                        ║"
+    echo "║                                                              ║"
+    echo "║  Username: user                                              ║"
+    echo "║  Password: workstation                                       ║"
+    echo "╚══════════════════════════════════════════════════════════════╝"
+    echo ""
+fi
+
 echo "Launch in browser:"
 echo "  https://console.cloud.google.com/workstations/list?project=${project_id}"
 echo ""
