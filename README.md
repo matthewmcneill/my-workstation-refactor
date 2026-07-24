@@ -161,10 +161,10 @@ See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to 
 └── docs/
     ├── architecture/
     │   ├── workstation_scripts_architecture.md  # 4-phase architecture spec
-    │   └── adr_iam_role_rationale.md            # IAM role justification
-    ├── contributing/
-    │   └── image-authoring-guide.md             # Custom image authoring guide
-    └── admin_bootstrap_test_plan.md             # End-to-end test plan
+    │   ├── adr_iam_role_rationale.md            # IAM role justification
+    │   └── admin_bootstrap_test_plan.md         # End-to-end test plan
+    └── contributing/
+        └── image-authoring-guide.md             # Custom image authoring guide
 ```
 
 ---
@@ -240,4 +240,4 @@ All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `
 - [**Architecture Specification**](docs/architecture/workstation_scripts_architecture.md) — detailed 4-phase architecture with resource inventory
 - [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 9 IAM role grants
 - [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
-- [**End-to-End Test Plan**](docs/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
+- [**End-to-End Test Plan**](docs/architecture/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
