@@ -23,10 +23,13 @@ if ! _tf_is_real; then
         fi
     elif [[ "$(uname)" == "Linux" ]]; then
         # Linux — use HashiCorp apt repo
+        # Suppress Cloud Shell's 5-second apt-get warning banner
+        mkdir -p ~/.cloudshell && touch ~/.cloudshell/no-apt-get-warning
+        export DEBIAN_FRONTEND=noninteractive
         sudo apt-get update -qq && sudo apt-get install -y -qq gnupg software-properties-common
         wget -qO- https://apt.releases.hashicorp.com/gpg | gpg --dearmor | sudo tee /usr/share/keyrings/hashicorp-archive-keyring.gpg >/dev/null
         echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
-        sudo apt-get update -qq && sudo apt-get install -y terraform
+        sudo apt-get update -qq && sudo apt-get install -y -qq terraform
     else
         echo >&2 "Error: Terraform is required but not installed. Please install from: https://developer.hashicorp.com/terraform/install"
         exit 1
