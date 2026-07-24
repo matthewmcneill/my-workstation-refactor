@@ -87,6 +87,19 @@ VNC_PASS=$(openssl rand -base64 12)
 runuser -u "${WS_USER}" -- bash -c "printf '%s\n%s\n' '${VNC_PASS}' '${VNC_PASS}' | kasmvncpasswd -u ${WS_USER} -w" 2>/dev/null || \
     echo "[080-start-desktop] WARNING: Could not set VNC password"
 
+echo ""
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║  KasmVNC Desktop Credentials (random per boot)              ║"
+echo "║                                                              ║"
+echo "║  Username: ${WS_USER}"
+echo "║  Password: ${VNC_PASS}"
+echo "║                                                              ║"
+echo "║  NOTE: When connecting via Cloud Workstations proxy you      ║"
+echo "║  should NOT need these — IAM handles auth automatically.     ║"
+echo "║  Use these only if you see a KasmVNC login prompt.           ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+echo ""
+
 # ── Start dbus if needed (required by XFCE) ──
 if [ ! -e /run/dbus/system_bus_socket ]; then
     mkdir -p /run/dbus
