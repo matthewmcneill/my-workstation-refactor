@@ -52,9 +52,8 @@ while [[ "$#" -gt 0 ]]; do
     shift
 done
 
-# Prerequisite checks
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 # Guard: --skip-admin + --delete-state is unsafe (would orphan admin state)
 if [ "$OPT_SKIP_ADMIN" = true ] && [ "$OPT_DELETE_STATE" = true ]; then

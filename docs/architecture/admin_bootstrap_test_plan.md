@@ -8,7 +8,7 @@ This plan outlines the steps required to validate the refactored Infrastructure-
 
 1. **Two distinct GCP identities (or single user acting in both personas for testing):**
    * **Admin Persona:** Requires project-wide permissions to enable APIs and assign project-level IAM roles.
-   * **Tenant User Persona:** Valid Argolis user (e.g. `@gcp.altostrat.com` or `@googlecloud.corp-partner.google.com`). Granted 9 fine-grained roles by Phase 1.
+   * **Tenant User Persona:** Valid Argolis user (e.g. `@gcp.altostrat.com` or `@googlecloud.corp-partner.google.com`). Granted 10 fine-grained roles by Phase 1.
 2. **Target GCP Project** provisioned in Argolis (e.g. `<user>-workstations`).
 3. **Local Tooling:** Ensure `gcloud`, `terraform`, and `bash` are installed.
 
@@ -35,7 +35,7 @@ This plan outlines the steps required to validate the refactored Infrastructure-
 4. **Verification Checkpoints (Admin):**
    * [ ] Verify Cloud Storage bucket `gs://<PROJECT_ID>-tfstate` exists.
    * [ ] Go to GCP Console -> Secret Manager. Verify `github-pat-secret` exists and contains a version.
-   * [ ] Go to IAM & Admin -> IAM. Verify the tenant user has been granted all 9 roles (`roles/workstations.admin`, `roles/artifactregistry.admin`, `roles/compute.networkAdmin`, `roles/cloudbuild.connectionAdmin`, `roles/cloudbuild.builds.editor`, `roles/cloudscheduler.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`, `roles/iam.serviceAccountUser`).
+   * [ ] Go to IAM & Admin -> IAM. Verify the tenant user has been granted all 10 roles (`roles/workstations.admin`, `roles/artifactregistry.admin`, `roles/compute.networkAdmin`, `roles/cloudbuild.connectionAdmin`, `roles/cloudbuild.builds.editor`, `roles/cloudscheduler.admin`, `roles/secretmanager.admin`, `roles/iam.serviceAccountAdmin`, `roles/iam.serviceAccountUser`, `roles/aiplatform.user`).
    * [ ] Go to IAM & Admin -> Service Accounts. Verify `my-workstation-sa`, `my-workstation-cloudbuild-sa`, and `my-workstation-scheduler-sa` exist.
 
 ---

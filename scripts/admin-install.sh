@@ -52,9 +52,8 @@ validate_argolis_email() {
 
 echo "=== Admin Bootstrap Installation ==="
 
-# Check dependencies
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 # Detect current user and derive default project name
 current_user=$(gcloud config get-value account 2>/dev/null | cut -d@ -f1)
@@ -208,17 +207,18 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
     fi
 fi
 
-terraform init -backend-config="bucket=${state_bucket}"
+echo "Initializing Terraform..."
+terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
 
 echo "Validating Terraform configuration..."
-terraform validate
+terraform validate || { echo >&2 "❌ terraform validate failed"; exit 1; }
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] terraform plan (instead of apply):"
-    terraform plan -input=false
+    terraform plan -input=false || { echo >&2 "❌ terraform plan failed"; exit 1; }
 else
-    terraform apply $AUTO_APPROVE
+    terraform apply $AUTO_APPROVE || { echo >&2 "❌ terraform apply failed"; exit 1; }
 fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"

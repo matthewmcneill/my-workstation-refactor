@@ -12,7 +12,7 @@ The framework is split into **4 phases**, each owned by a specific persona:
  ┌─────────────────────────────────────────────────────────────────────────┐
  │ Phase 1: Admin Bootstrap (Project Admin — run once)                     │
  │  • Enables GCP APIs                                                     │
- │  • Grants 9 fine-grained IAM roles to Tenant User                       │
+ │  • Grants 10 fine-grained IAM roles to Tenant User                      │
  │  • Creates Service Accounts (workstation, Cloud Build, Scheduler)       │
  │  • Creates empty GitHub PAT Secret in Secret Manager                    │
  └────────────────────────────────┬────────────────────────────────────────┘
@@ -37,7 +37,7 @@ The framework is split into **4 phases**, each owned by a specific persona:
  └──────────────────────────┘          └──────────────────────────┘
 ```
 
-**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 9 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
+**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 10 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
 
 ---
 
@@ -238,6 +238,6 @@ All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `
 ## Documentation
 
 - [**Architecture Specification**](docs/architecture/workstation_scripts_architecture.md) — detailed 4-phase architecture with resource inventory
-- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 9 IAM role grants
+- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 10 IAM role grants
 - [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
 - [**End-to-End Test Plan**](docs/architecture/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
