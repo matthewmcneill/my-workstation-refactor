@@ -53,8 +53,10 @@ validate_argolis_email() {
 echo "=== Admin Bootstrap Installation ==="
 
 # Check dependencies — auto-install Terraform if missing
-if ! command -v terraform &>/dev/null; then
-    echo "Terraform not found. Attempting to install..."
+# Note: Cloud Shell has a terraform shim that prints install instructions but
+# doesn't actually fail. We must verify terraform actually works, not just exists.
+if ! terraform version &>/dev/null; then
+    echo "Terraform not found (or is a non-functional shim). Attempting to install..."
     if [[ "$(uname)" == "Darwin" ]]; then
         # macOS — use Homebrew
         if command -v brew &>/dev/null; then
@@ -73,7 +75,12 @@ if ! command -v terraform &>/dev/null; then
         echo >&2 "Error: Terraform is required but not installed. Please install from: https://developer.hashicorp.com/terraform/install"
         exit 1
     fi
-    command -v terraform &>/dev/null || { echo >&2 "Error: Terraform installation failed."; exit 1; }
+    # Verify the install actually worked (not a shim)
+    if ! terraform version &>/dev/null; then
+        echo >&2 "Error: Terraform installation failed or is still a non-functional shim."
+        echo >&2 "Please install manually: https://developer.hashicorp.com/terraform/install"
+        exit 1
+    fi
     echo "✅ Terraform $(terraform version -json 2>/dev/null | grep terraform_version | cut -d'"' -f4) installed."
 fi
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK: https://cloud.google.com/sdk/docs/install"; exit 1; }
@@ -230,17 +237,18 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
     fi
 fi
 
-terraform init -backend-config="bucket=${state_bucket}"
+echo "Initializing Terraform..."
+terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
 
 echo "Validating Terraform configuration..."
-terraform validate
+terraform validate || { echo >&2 "❌ terraform validate failed"; exit 1; }
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] terraform plan (instead of apply):"
-    terraform plan -input=false
+    terraform plan -input=false || { echo >&2 "❌ terraform plan failed"; exit 1; }
 else
-    terraform apply $AUTO_APPROVE
+    terraform apply $AUTO_APPROVE || { echo >&2 "❌ terraform apply failed"; exit 1; }
 fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"
