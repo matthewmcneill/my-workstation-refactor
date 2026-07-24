@@ -1,116 +1,243 @@
 # My Workstation v2 — Built for CE by CE :)
 
-A modular, Argolis-compliant, 4-phase Infrastructure-as-Code (IaC) architecture for deploying and managing Google Cloud Workstations with custom developer tooling and least-privilege security boundaries.
+A modular, Argolis-compliant Infrastructure-as-Code (IaC) framework for deploying and managing Google Cloud Workstations. Supports multiple concurrent workstation instances, custom container images with automatic hardware discovery, and least-privilege security boundaries.
 
 ---
 
-## 4-Phase Architecture Overview
+## Architecture
 
-1. **Phase 1 — Admin Bootstrap (`terraform/admin-bootstrap`)**
-   * **Persona:** Project Administrator / Owner
-   * Enables core GCP APIs, grants 9 fine-grained IAM roles to the tenant user, creates the workstation runtime Service Account (`my-workstation-sa`), and initializes the GitHub PAT secret (`github-pat-secret`).
-2. **Phase 2 — User Foundation (`terraform/user-foundation`)**
-   * **Persona:** Tenant User
-   * Provisions shared project infrastructure: dedicated VPC (`workstation-vpc`), Cloud NAT, Cloud Workstation Cluster (`workstation-cluster`), and central Artifact Registry (`workstation-images`). Runs **once**.
-3. **Phase 3 — Workstation Provisioning (`terraform/workstation` & `terraform/active-workstations/<name>/`)**
-   * **Persona:** Tenant User
-   * Uses a generic module (`terraform/workstation`) to spin up isolated, self-contained workstation instances into `terraform/active-workstations/<name>/`. Automatically discovers Phase 1 & 2 infrastructure and extracts Docker `LABEL` metadata for machine size, port, timeout, and disk settings.
-4. Phase 4 — Image Authoring (`custom-images/<name>/`)
-    * **Persona:** Developer / Image Author
-    * Out-of-band container image packaging built via GitHub Actions or Cloud Build. Pushes custom images to Artifact Registry, annotated with Docker `LABEL` taxonomy for automatic hardware discovery.
-    * Available images:
-      * `custom-images/ce-workstation/` — Browser-based Code OSS developer image (canonical reference implementation)
-      * `custom-images/antigravity-workstation/` — GUI desktop image (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, and full CE tooling superset
-
----
-
-## Repository Directory Structure
+The framework is split into **4 phases**, each owned by a specific persona:
 
 ```
-.
-├── scripts/                          # Operational automation & lifecycle scripts
-│   ├── admin-install.sh              # Deploys Phase 1 Admin Bootstrap
-│   ├── admin-uninstall.sh            # Destroys Phase 1 Admin Bootstrap
-│   ├── user-foundation-install.sh    # Deploys Phase 2 User Foundation
-│   ├── user-foundation-uninstall.sh  # Destroys Phase 2 User Foundation
-│   ├── user-create-workstation.sh    # Creates Phase 3 Workstation instance
-│   ├── user-destroy-workstation.sh   # Destroys Phase 3 Workstation instance
-│   ├── nuke-all.sh                   # Complete teardown helper script
-│   └── user-configure-github-cicd.sh # Sets up GitHub CI/CD prerequisites
-├── terraform/
-│   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts, Secrets)
-│   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Workstation Cluster, Registry)
-│   ├── workstation/                  # Phase 3 generic reusable workstation Terraform module
-│   └── active-workstations/          # Phase 3 active instance state directories (created dynamically)
-├── docs/                             # Architecture specs, test plans, and ADRs
-│   ├── admin_bootstrap_test_plan.md  # 4-phase test & verification plan
-│   ├── architecture/
-│   │   ├── workstation_scripts_architecture.md # Core 4-phase architecture specification
-│   │   └── adr_iam_role_rationale.md            # IAM role justification & security review
-│   └── contributing/
-│       └── image-authoring-guide.md  # Custom image authoring & Docker LABEL taxonomy guide
-└── custom-images/                    # Phase 4: Custom workstation image definitions
-    ├── ce-workstation/              # Browser-based Code OSS developer image (reference impl)
-    │   ├── install.sh               # Builds CE image & sets up CI/CD automation
-    │   ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
-    │   └── README.md               # Image documentation
-    └── antigravity-workstation/     # GUI desktop image (XFCE4 + KasmVNC + Antigravity 2.0)
-        ├── install.sh               # Builds Antigravity image & sets up CI/CD automation
-        ├── image/                   # Dockerfile, cloudbuild.yaml, startup scripts
-        └── README.md               # Image documentation
+ ┌─────────────────────────────────────────────────────────────────────────┐
+ │ Phase 1: Admin Bootstrap (Project Admin — run once)                     │
+ │  • Enables GCP APIs                                                    │
+ │  • Grants 9 fine-grained IAM roles to Tenant User                      │
+ │  • Creates Service Accounts (workstation, Cloud Build, Scheduler)       │
+ │  • Creates empty GitHub PAT Secret in Secret Manager                   │
+ └────────────────────────────────┬────────────────────────────────────────┘
+                                  │
+                                  ▼
+ ┌─────────────────────────────────────────────────────────────────────────┐
+ │ Phase 2: User Foundation (Tenant User — run once)                       │
+ │  • VPC + Subnet + Cloud Router + Cloud NAT                             │
+ │  • Cloud Workstations Cluster                                          │
+ │  • Artifact Registry repository (workstation-images)                   │
+ └────────────────────────────────┬────────────────────────────────────────┘
+                                  │
+              ┌───────────────────┼───────────────────┐
+              ▼                                       ▼
+ ┌──────────────────────────┐          ┌──────────────────────────┐
+ │ Phase 3: Workstations    │          │ Phase 4: Image Authoring │
+ │ (Tenant User — repeat)   │          │ (Developer — independent)│
+ │                          │◄─────────│                          │
+ │  Spin up isolated WS     │  images  │  Build & push custom     │
+ │  instances, each with    │          │  container images with   │
+ │  own Terraform state     │          │  Docker LABEL metadata   │
+ └──────────────────────────┘          └──────────────────────────┘
 ```
+
+**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 9 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
 
 ---
 
-## Quick-Start Workflow
+## Prerequisites
+
+- **GCP Project** provisioned in Argolis (e.g. `<user>-workstations`)
+- **Two personas** (or a single user acting as both for testing):
+  - **Admin** — project-level permissions to enable APIs and grant IAM roles
+  - **Tenant User** — the developer who will use the workstation
+- **Local tools:** `gcloud`, `terraform`, `bash`
+- **GitHub Classic PAT** — required only for CI/CD automation (optional for manual builds). Must have `repo` and `read:user` scopes.
+
+> ⚠️ **Argolis note:** Cloud Build GitHub connections require a **classic** PAT, not a fine-grained token. Classic PATs are account-wide; see the [CI/CD setup script](scripts/user-configure-github-cicd.sh) for details.
+
+---
+
+## Quick Start
 
 ### Step 1: Admin Bootstrap (Run as Project Admin)
-Run the admin setup script to enable APIs and grant project-level IAM roles:
+
+Enable APIs, create service accounts, and grant IAM roles to the tenant user:
+
 ```bash
 ./scripts/admin-install.sh
 ```
 
-Add your fine-grained GitHub Personal Access Token (PAT) to Secret Manager:
-```bash
-printf "<YOUR_GITHUB_PAT>" | gcloud secrets versions add github-pat-secret --data-file=- --project="<PROJECT_ID>"
-```
-> ⚠️ **Argolis Requirement:** PATs must be fine-grained tokens with max 30-day expiration.
+The script will prompt for project ID, region, and tenant user email. It creates an empty Secret Manager secret (`github-pat-secret`) — the PAT is stored later during CI/CD setup (Step 4).
 
 ### Step 2: User Foundation (Run as Tenant User)
-Deploy the foundational network and cluster (run once per project):
+
+Deploy the shared infrastructure — VPC, NAT, workstation cluster, and Artifact Registry:
+
 ```bash
 ./scripts/user-foundation-install.sh
 ```
 
-### Step 3: Create Cloud Workstation (Run as Tenant User)
+This runs once per project. All workstation instances share this foundation.
+
+### Step 3: Build a Custom Image (Run as Tenant User)
+
+Build the CE Workstation image and push it to Artifact Registry:
+
+```bash
+./custom-images/ce-workstation/install.sh --skip-cicd
+```
+
+Pass `--skip-cicd` for a one-off manual build, or omit it to also configure automated CI/CD (build triggers + weekly scheduler — requires Step 4 first).
+
+### Step 4: CI/CD Setup (Optional — Run as Tenant User)
+
+If you want automated image rebuilds via Cloud Build triggers and a weekly scheduler:
+
+```bash
+./scripts/user-configure-github-cicd.sh
+```
+
+This stores your GitHub PAT in Secret Manager and creates a Cloud Build GitHub connection. Then re-run the image install script without `--skip-cicd`:
+
+```bash
+./custom-images/ce-workstation/install.sh
+```
+
+### Step 5: Create a Cloud Workstation (Run as Tenant User)
+
 Spin up an isolated workstation instance:
+
 ```bash
 ./scripts/user-create-workstation.sh
 ```
-Follow the interactive prompt to name your workstation and select a base image (predefined Code OSS / IDEs, or custom images from `workstation-images`).
+
+The script will:
+1. Prompt for a workstation display name (e.g. "CE Dev")
+2. List all available images from Artifact Registry
+3. Extract Docker `LABEL` metadata from the selected image to auto-configure machine type, disk size, idle timeout, and port
+4. Create isolated Terraform state under `terraform/active-workstations/<name>/`
+
+You can create multiple workstations — each is fully independent.
 
 ---
 
-## Lifecycle & Teardown Guidance
+## Available Images
 
-### Workstation Idle Timeout & Cost Management
-Workstation configurations enforce auto-shutdown idle timeouts (default 6 hours / 21600 seconds) to prevent unnecessary cloud compute costs when not in use.
+| Image | Description | Port | Machine | Disk |
+|-------|-------------|------|---------|------|
+| **`ce-workstation`** | Browser-based Code OSS with CE developer tooling (terraform, gcloud, gh, etc.) | 80 | e2-standard-4 | 100 GB |
+| **`antigravity-workstation`** | Full GUI desktop (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, Chrome, and all CE tooling | 80 | e2-standard-4 | 100 GB |
 
-### Destroying a Specific Workstation
-To destroy a specific workstation instance without affecting other workstations or foundation infrastructure:
+Hardware requirements are embedded as Docker `LABEL` metadata in each image's Dockerfile. When you create a workstation, the scripts extract these labels automatically — no manual configuration needed.
+
+See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to build your own custom images.
+
+---
+
+## Repository Structure
+
+```
+.
+├── scripts/
+│   ├── admin-install.sh              # Phase 1: Deploy Admin Bootstrap
+│   ├── admin-uninstall.sh            # Phase 1: Teardown
+│   ├── user-foundation-install.sh    # Phase 2: Deploy User Foundation
+│   ├── user-foundation-uninstall.sh  # Phase 2: Teardown
+│   ├── user-create-workstation.sh    # Phase 3: Create workstation instance
+│   ├── user-destroy-workstation.sh   # Phase 3: Destroy workstation instance
+│   ├── user-configure-github-cicd.sh # CI/CD: GitHub PAT + Cloud Build connection
+│   └── nuke-all.sh                   # Complete teardown (supports --skip-admin)
+├── terraform/
+│   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts)
+│   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Cluster, Registry)
+│   ├── workstation/                  # Phase 3 reusable workstation module
+│   └── active-workstations/          # Phase 3 per-instance state (created dynamically)
+├── custom-images/
+│   ├── ce-workstation/               # CE developer image (Code OSS)
+│   │   ├── install.sh               # Build + optional CI/CD setup
+│   │   ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│   │   └── README.md
+│   └── antigravity-workstation/      # GUI desktop image (XFCE4 + KasmVNC)
+│       ├── install.sh               # Build + optional CI/CD setup
+│       ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│       └── README.md
+└── docs/
+    ├── architecture/
+    │   ├── workstation_scripts_architecture.md  # 4-phase architecture spec
+    │   └── adr_iam_role_rationale.md            # IAM role justification
+    ├── contributing/
+    │   └── image-authoring-guide.md             # Custom image authoring guide
+    └── admin_bootstrap_test_plan.md             # End-to-end test plan
+```
+
+---
+
+## Lifecycle & Teardown
+
+### Idle Timeout
+
+Workstations auto-stop after the idle timeout configured in their Docker `LABEL` metadata (default: 6 hours). This prevents unnecessary compute costs.
+
+### Destroy a Single Workstation
+
 ```bash
 ./scripts/user-destroy-workstation.sh <workstation_name>
 ```
 
-### Phased Infrastructure Teardown
-If you need to tear down infrastructure level-by-level:
-1. Destroy all active workstations: `./scripts/user-destroy-workstation.sh <name>`
-2. Destroy User Foundation: `./scripts/user-foundation-uninstall.sh`
-3. Destroy Admin Bootstrap: `./scripts/admin-uninstall.sh`
+This destroys only the named workstation and its state — other workstations and foundation infrastructure are unaffected.
 
-### Complete Teardown (`nuke-all.sh`)
-To interactively tear down all workstations, foundation, and admin bootstrap infrastructure in reverse order:
+### Tear Down User Space (Keep Admin Bootstrap)
+
+Destroy all workstations and foundation, but keep IAM roles and service accounts for a clean re-deploy:
+
+```bash
+./scripts/nuke-all.sh --skip-admin
+```
+
+### Phased Manual Teardown
+
+```bash
+# 1. Destroy each workstation
+./scripts/user-destroy-workstation.sh <name>
+
+# 2. Destroy foundation (VPC, cluster, registry)
+./scripts/user-foundation-uninstall.sh
+
+# 3. Destroy admin bootstrap (IAM, service accounts, secrets)
+./scripts/admin-uninstall.sh
+```
+
+### Complete Teardown
+
+Destroy everything in reverse order — workstations, foundation, and admin bootstrap:
+
 ```bash
 ./scripts/nuke-all.sh
 ```
-Pass `-y` or `--auto-approve` to bypass interactive confirmation prompts in automated test runners.
+
+Pass `-y` or `--auto-approve` to skip interactive prompts. Add `--delete-state` to also remove GCS state buckets.
+
+---
+
+## Script Reference
+
+All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `--region` overrides.
+
+| Script | Phase | Purpose |
+|--------|-------|---------|
+| `admin-install.sh` | 1 | Enable APIs, create SAs, grant IAM roles |
+| `admin-uninstall.sh` | 1 | Reverse admin bootstrap |
+| `user-foundation-install.sh` | 2 | Deploy VPC, NAT, cluster, Artifact Registry |
+| `user-foundation-uninstall.sh` | 2 | Destroy foundation infrastructure |
+| `user-create-workstation.sh` | 3 | Interactive workstation provisioning with image discovery |
+| `user-destroy-workstation.sh` | 3 | Destroy a specific workstation instance |
+| `user-configure-github-cicd.sh` | CI/CD | Store GitHub PAT + create Cloud Build connection |
+| `nuke-all.sh` | All | Full teardown (`--skip-admin`, `--delete-state`) |
+| `ce-workstation/install.sh` | 4 | Build CE image + optional CI/CD triggers |
+| `antigravity-workstation/install.sh` | 4 | Build Antigravity image + optional CI/CD triggers |
+
+---
+
+## Documentation
+
+- [**Architecture Specification**](docs/architecture/workstation_scripts_architecture.md) — detailed 4-phase architecture with resource inventory
+- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 9 IAM role grants
+- [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
+- [**End-to-End Test Plan**](docs/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
