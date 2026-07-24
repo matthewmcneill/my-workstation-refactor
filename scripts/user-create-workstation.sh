@@ -184,17 +184,19 @@ declare -a MENU_IMAGES
 declare -a MENU_LABELS
 add_image() { MENU_IMAGES+=("$1"); MENU_LABELS+=("$2"); }
 
-# Standard Google images
+# Standard Google images (from cloud.google.com/workstations/docs/preconfigured-base-images)
 add_image "${GOOGLE_REPO}/code-oss:latest"            "Code OSS (VS Code) — Browser-based IDE"
 add_image "${GOOGLE_REPO}/base-editor:latest"          "Base Editor — Minimal with terminal"
+add_image "${GOOGLE_REPO}/base:latest"                 "Base — No IDE, SSH only"
+add_image "${GOOGLE_REPO}/code-oss-cuda:latest"        "Code OSS + CUDA — GPU/ML workloads"
 add_image "${GOOGLE_REPO}/intellij-ultimate:latest"    "IntelliJ IDEA Ultimate"
 add_image "${GOOGLE_REPO}/pycharm:latest"              "PyCharm Professional"
+add_image "${GOOGLE_REPO}/goland:latest"               "GoLand"
+add_image "${GOOGLE_REPO}/clion:latest"                "CLion"
 add_image "${GOOGLE_REPO}/webstorm:latest"             "WebStorm"
 add_image "${GOOGLE_REPO}/phpstorm:latest"             "PhpStorm"
 add_image "${GOOGLE_REPO}/rider:latest"                "Rider"
 add_image "${GOOGLE_REPO}/rubymine:latest"             "RubyMine"
-add_image "${GOOGLE_REPO}/goland:latest"               "GoLand"
-add_image "${GOOGLE_REPO}/clion:latest"                "CLion"
 STANDARD_COUNT=${#MENU_IMAGES[@]}
 
 # Fetch custom images from project Artifact Registry
