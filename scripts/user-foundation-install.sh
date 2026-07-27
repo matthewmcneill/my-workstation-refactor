@@ -49,6 +49,7 @@ cd "$(dirname "$0")/../terraform/user-foundation"
 if [ -f "../admin-bootstrap/terraform.tfvars" ]; then
     def_project_id=$(grep '^project_id' ../admin-bootstrap/terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
     def_region=$(grep '^region' ../admin-bootstrap/terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
+    def_tf_sa=$(grep '^tf_sa' ../admin-bootstrap/terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
 else
     # Fallback: Cloud Shell env → GOOGLE_CLOUD_PROJECT → gcloud config
     def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
@@ -56,6 +57,11 @@ else
         def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
     fi
     def_region="europe-west2"
+    def_tf_sa=""
+fi
+
+if [ -z "$def_tf_sa" ] && [ -d "../admin-bootstrap" ]; then
+    def_tf_sa=$(cd ../admin-bootstrap && terraform output -raw terraform_sa_email 2>/dev/null || echo "")
 fi
 
 if [ -f "terraform.tfvars" ]; then
@@ -65,6 +71,9 @@ if [ -f "terraform.tfvars" ]; then
     fi
     if [ -n "$OPT_REGION" ]; then
         sed -i.bak "s/^region = .*/region = \"${OPT_REGION}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
+    fi
+    if [ -n "$def_tf_sa" ] && ! grep -q '^tf_sa' terraform.tfvars; then
+        echo "tf_sa = \"${def_tf_sa}\"" >> terraform.tfvars
     fi
 else
     if [ -n "$OPT_PROJECT" ]; then
@@ -92,9 +101,11 @@ else
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
+tf_sa = "${def_tf_sa}"
 EOF
     echo "Saved configuration to terraform.tfvars"
 fi
+
 
 project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
 region=$(grep '^region' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")

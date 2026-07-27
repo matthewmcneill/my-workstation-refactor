@@ -38,6 +38,7 @@ OPT_PROJECT=""
 OPT_REGION=""
 OPT_IMAGE=""
 OPT_USER=""
+OPT_TF_SA=""
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -h|--help) show_help; exit 0 ;;
@@ -51,10 +52,12 @@ while [[ "$#" -gt 0 ]]; do
         --user) OPT_USER="$2"; shift ;;
         --cluster-name) OPT_CLUSTER_NAME="$2"; shift ;;
         --registry-name) OPT_REGISTRY_NAME="$2"; shift ;;
+        --tf-sa) OPT_TF_SA="$2"; shift ;;
         *) echo "Unknown parameter passed: $1"; show_help; exit 1 ;;
     esac
     shift
 done
+
 
 validate_argolis_email() {
     local email="$1"
@@ -299,6 +302,14 @@ ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
 mkdir -p "${ws_dir}"
 cd "${ws_dir}"
 
+if [ -z "${OPT_TF_SA:-}" ]; then
+    if [ -f "../../admin-bootstrap/terraform.tfvars" ]; then
+        OPT_TF_SA=$(grep '^tf_sa' "../../admin-bootstrap/terraform.tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+    elif [ -f "../../user-foundation/terraform.tfvars" ]; then
+        OPT_TF_SA=$(grep '^tf_sa' "../../user-foundation/terraform.tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+    fi
+fi
+
 cat <<EOF > main.tf
 module "workstation" {
   source = "../../workstation"
@@ -313,6 +324,7 @@ module "workstation" {
   workstation_disk_size     = var.workstation_disk_size
   workstation_cluster_name  = var.workstation_cluster_name
   artifact_registry_name    = var.artifact_registry_name
+  tf_sa                     = var.tf_sa
 }
 EOF
 
@@ -328,6 +340,7 @@ variable "idle_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
 variable "workstation_cluster_name" { type = string }
 variable "artifact_registry_name" { type = string }
+variable "tf_sa" { type = string, default = "" }
 EOF
 
 cat <<EOF > provider.tf
@@ -343,13 +356,29 @@ terraform {
 }
 
 provider "google" {
-  project = var.project_id
-  region  = var.region
+  alias = "impersonation"
+}
+
+data "google_service_account_access_token" "default" {
+  count                  = var.tf_sa != "" ? 1 : 0
+  provider               = google.impersonation
+  target_service_account = var.tf_sa
+  scopes                 = ["cloud-platform"]
+  lifetime               = "3600s"
+}
+
+provider "google" {
+  project         = var.project_id
+  region          = var.region
+  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  request_timeout = "60s"
 }
 
 provider "google-beta" {
-  project = var.project_id
-  region  = var.region
+  project         = var.project_id
+  region          = var.region
+  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  request_timeout = "60s"
 }
 EOF
 
@@ -382,7 +411,9 @@ idle_timeout              = ${idle_timeout}
 workstation_disk_size     = ${disk_size}
 workstation_cluster_name  = "${cluster_name}"
 artifact_registry_name    = "${artifact_registry_name}"
+tf_sa                     = "${OPT_TF_SA:-}"
 EOF
+
 
 echo "Initializing Terraform..."
 terraform init -backend-config="bucket=${ws_state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }

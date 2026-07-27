@@ -20,3 +20,10 @@ variable "workstation_cluster_name" {
   type        = string
   default     = "my-workstation-cluster"
 }
+
+variable "tf_sa" {
+  description = "Optional service account email to impersonate for Terraform provisioning. If empty, uses active caller credentials."
+  type        = string
+  default     = ""
+}
+
