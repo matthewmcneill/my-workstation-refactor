@@ -54,6 +54,26 @@ The framework is split into **4 phases**, each owned by a specific persona:
 
 ---
 
+## Terraform Provisioning Modes (Impersonation vs. Direct Auth)
+
+This framework supports two authentication modes for Terraform execution across all phases:
+
+### 1. Service Account Impersonation (*Enterprise Best Practice — Default*)
+* **How it works:** Phase 1 (`admin-bootstrap`) creates a dedicated provisioner service account (`terraform-provisioner-sa@<project>.iam.gserviceaccount.com`) and grants `roles/iam.serviceAccountTokenCreator` to the tenant user. Subsequent Terraform runs generate short-lived access tokens by impersonating this service account.
+* **Benefits:** Enforces least-privilege IAM, provides clear audit trails, and guarantees parity between local developer runs and automated CI/CD pipelines.
+* **Usage:** Managed automatically by the scripts (`admin-install.sh`, `user-foundation-install.sh`, `user-create-workstation.sh`). You can also specify it explicitly in `terraform.tfvars`:
+  ```hcl
+  tf_sa = "terraform-provisioner-sa@my-project.iam.gserviceaccount.com"
+  ```
+
+### 2. Direct User Credentials (*Sandbox / Quick-Start*)
+* **How it works:** If `tf_sa` is set to an empty string (`""`) or omitted, Terraform falls back to using the active `gcloud` user context / Application Default Credentials (ADC).
+* **Benefits:** Simplifies single-user sandbox setups without requiring a pre-existing service account.
+* **Usage:** Omit `tf_sa` or set `tf_sa = ""` in `terraform.tfvars`.
+
+---
+
+
 ## Quick Start
 
 ### Step 1: Admin Bootstrap (Run as Project Admin)
