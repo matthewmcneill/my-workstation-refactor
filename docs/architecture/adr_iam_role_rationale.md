@@ -10,9 +10,9 @@
 
 Under Argolis Cloud Environments policies, developer environments must operate under strict Principle of Least Privilege. Traditional GCP workstation setups frequently require project-level administrative roles (`roles/owner` or `roles/editor`), which violate security governance.
 
-To allow tenant developers to self-serve their workstation infrastructure, build pipelines, and custom container images without requiring ongoing intervention from project administrators, `admin-bootstrap` pre-paves 9 specific project-level IAM roles for the tenant user.
+To allow tenant developers to self-serve their workstation infrastructure, build pipelines, and custom container images without requiring ongoing intervention from project administrators, `admin-bootstrap` pre-paves 10 specific project-level IAM roles for the tenant user.
 
-This Architectural Decision Record (ADR) documents the explicit rationale for each of the 9 IAM roles, evaluates the aggregate surface area, and addresses security boundary considerations.
+This Architectural Decision Record (ADR) documents the explicit rationale for each of the 10 IAM roles, evaluates the aggregate surface area, and addresses security boundary considerations.
 
 ---
 
@@ -29,12 +29,13 @@ This Architectural Decision Record (ADR) documents the explicit rationale for ea
 | 7 | `roles/secretmanager.admin` | Allows tenant to manage Secret Manager secrets (specifically GitHub PAT tokens). | **Broad Grant (Justified below)**. Scoped to Secret Manager. |
 | 8 | `roles/iam.serviceAccountAdmin` | Allows tenant to create, configure, and manage service accounts within the project. | **Broad Grant (Justified below)**. Scoped to IAM service account administration. |
 | 9 | `roles/iam.serviceAccountUser` | Allows tenant to attach service accounts to Cloud Workstations and Cloud Build jobs. | Required to impersonate/attach service accounts to compute/build resources. |
+| 10 | `roles/aiplatform.user` | Allows tenant to use Vertex AI / AI Platform APIs. Required for Antigravity 2.0 desktop app to authenticate with the project for Gemini-powered features. | Scoped to AI Platform API. Without this, AGY 2.0 returns "project not supported". |
 
 ---
 
 ## Justification for Broad IAM Grants
 
-Two of the 9 roles represent broader project-level administrative capabilities. These were explicitly evaluated and approved based on the following security justifications:
+Two of the 10 roles represent broader project-level administrative capabilities. These were explicitly evaluated and approved based on the following security justifications:
 
 ### 1. `roles/secretmanager.admin`
 * **Why it is necessary:** GitHub Fine-Grained Personal Access Tokens (PATs) in Argolis have a mandatory maximum 30-day expiration period. The tenant user must rotate their PAT monthly without administrative intervention.

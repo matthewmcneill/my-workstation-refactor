@@ -12,7 +12,7 @@ The framework is split into **4 phases**, each owned by a specific persona:
  ┌─────────────────────────────────────────────────────────────────────────┐
  │ Phase 1: Admin Bootstrap (Project Admin — run once)                     │
  │  • Enables GCP APIs                                                     │
- │  • Grants 9 fine-grained IAM roles to Tenant User                       │
+ │  • Grants 10 fine-grained IAM roles to Tenant User                      │
  │  • Creates Service Accounts (workstation, Cloud Build, Scheduler)       │
  │  • Creates empty GitHub PAT Secret in Secret Manager                    │
  └────────────────────────────────┬────────────────────────────────────────┘
@@ -37,7 +37,7 @@ The framework is split into **4 phases**, each owned by a specific persona:
  └──────────────────────────┘          └──────────────────────────┘
 ```
 
-**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 9 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
+**Key design principle:** Tenant users never need `roles/owner` or `roles/editor`. A project admin pre-paves 10 fine-grained IAM roles once (see [`adr_iam_role_rationale.md`](docs/architecture/adr_iam_role_rationale.md)), and tenant users self-serve from there.
 
 ---
 
@@ -53,6 +53,26 @@ The framework is split into **4 phases**, each owned by a specific persona:
 > ⚠️ **Argolis note:** Cloud Build GitHub connections require a **classic** PAT, not a fine-grained token. Classic PATs are account-wide; see the [CI/CD setup script](scripts/user-configure-github-cicd.sh) for details.
 
 ---
+
+## Terraform Provisioning Modes (Impersonation vs. Direct Auth)
+
+This framework supports two authentication modes for Terraform execution across all phases:
+
+### 1. Service Account Impersonation (*Enterprise Best Practice — Default*)
+* **How it works:** Phase 1 (`admin-bootstrap`) creates a dedicated provisioner service account (`terraform-provisioner-sa@<project>.iam.gserviceaccount.com`) and grants `roles/iam.serviceAccountTokenCreator` to the tenant user. Subsequent Terraform runs generate short-lived access tokens by impersonating this service account.
+* **Benefits:** Enforces least-privilege IAM, provides clear audit trails, and guarantees parity between local developer runs and automated CI/CD pipelines.
+* **Usage:** Managed automatically by the scripts (`admin-install.sh`, `user-foundation-install.sh`, `user-create-workstation.sh`). You can also specify it explicitly in `terraform.tfvars`:
+  ```hcl
+  tf_sa = "terraform-provisioner-sa@my-project.iam.gserviceaccount.com"
+  ```
+
+### 2. Direct User Credentials (*Sandbox / Quick-Start*)
+* **How it works:** If `tf_sa` is set to an empty string (`""`) or omitted, Terraform falls back to using the active `gcloud` user context / Application Default Credentials (ADC).
+* **Benefits:** Simplifies single-user sandbox setups without requiring a pre-existing service account.
+* **Usage:** Omit `tf_sa` or set `tf_sa = ""` in `terraform.tfvars`.
+
+---
+
 
 ## Quick Start
 
@@ -238,6 +258,6 @@ All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `
 ## Documentation
 
 - [**Architecture Specification**](docs/architecture/workstation_scripts_architecture.md) — detailed 4-phase architecture with resource inventory
-- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 9 IAM role grants
+- [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 10 IAM role grants
 - [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
 - [**End-to-End Test Plan**](docs/architecture/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases

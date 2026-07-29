@@ -93,3 +93,41 @@ resource "google_project_iam_member" "tenant_policy_admin" {
   role    = "roles/workstations.admin"
   member  = "user:${var.workstation_user}"
 }
+
+#### Grant Tenant User AI Platform access for Antigravity 2.0 ####
+resource "google_project_iam_member" "tenant_aiplatform_user" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "user:${var.workstation_user}"
+}
+
+#### Terraform Provisioning Service Account ####
+
+resource "google_service_account" "terraform_sa" {
+  account_id   = "terraform-provisioner-sa"
+  display_name = "Terraform Infrastructure Provisioner Service Account"
+}
+
+# Allow tenant user / admin to impersonate the provisioning SA
+resource "google_service_account_iam_member" "user_impersonate_tf_sa" {
+  service_account_id = google_service_account.terraform_sa.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "user:${var.workstation_user}"
+}
+
+# Grant the provisioning SA the permissions required across foundation and workstation phases
+resource "google_project_iam_member" "tf_sa_roles" {
+  for_each = toset([
+    "roles/workstations.admin",
+    "roles/compute.networkAdmin",
+    "roles/artifactregistry.admin",
+    "roles/iam.serviceAccountAdmin",
+    "roles/resourcemanager.projectIamAdmin",
+    "roles/aiplatform.user",
+    "roles/secretmanager.admin"
+  ])
+  project = var.project_id
+  role    = each.key
+  member  = "serviceAccount:${google_service_account.terraform_sa.email}"
+}
+

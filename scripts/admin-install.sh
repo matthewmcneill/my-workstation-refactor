@@ -52,9 +52,8 @@ validate_argolis_email() {
 
 echo "=== Admin Bootstrap Installation ==="
 
-# Check dependencies
-command -v terraform >/dev/null 2>&1 || { echo >&2 "Error: Terraform is required but not installed. Please install Terraform first."; exit 1; }
-command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required but not installed. Please install the Google Cloud SDK."; exit 1; }
+# Check dependencies (terraform auto-install + gcloud check)
+source "$(dirname "$0")/terraform-prereq.sh"
 
 # Detect current user and derive default project name
 current_user=$(gcloud config get-value account 2>/dev/null | cut -d@ -f1)
@@ -208,28 +207,40 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
     fi
 fi
 
-terraform init -backend-config="bucket=${state_bucket}"
+echo "Initializing Terraform..."
+terraform init -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
 
 echo "Validating Terraform configuration..."
-terraform validate
+terraform validate || { echo >&2 "❌ terraform validate failed"; exit 1; }
 
 echo "Applying Terraform (Admin Bootstrap Phase)..."
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] terraform plan (instead of apply):"
-    terraform plan -input=false
+    terraform plan -input=false || { echo >&2 "❌ terraform plan failed"; exit 1; }
+    tf_sa_email="[DRY-RUN-TERRAFORM-SA]"
 else
-    terraform apply $AUTO_APPROVE
+    terraform apply $AUTO_APPROVE || { echo >&2 "❌ terraform apply failed"; exit 1; }
+    tf_sa_email=$(terraform output -raw terraform_sa_email 2>/dev/null || echo "")
+    if [ -n "$tf_sa_email" ]; then
+        if grep -q '^tf_sa' terraform.tfvars; then
+            sed -i.bak "s/^tf_sa = .*/tf_sa = \"${tf_sa_email}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
+        else
+            echo "tf_sa = \"${tf_sa_email}\"" >> terraform.tfvars
+        fi
+    fi
 fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"
 echo ""
 echo "Resources provisioned:"
-echo "  • Service Accounts: my-workstation-sa, my-workstation-cloudbuild-sa, my-workstation-scheduler-sa"
+echo "  • Provisioner Service Account: ${tf_sa_email}"
+echo "  • Workstation Service Accounts: my-workstation-sa, my-workstation-cloudbuild-sa, my-workstation-scheduler-sa"
 echo "  • IAM roles granted to tenant user (${workstation_user})"
 echo "  • Secret Manager secret: github-pat-secret (empty — will be populated during CI/CD setup)"
-echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations"
+echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations, aiplatform, cloudaicompanion"
 echo ""
 echo "Next steps:"
 echo "  1. The tenant user can now run: ./scripts/user-foundation-install.sh"
 echo "  2. Then create workstations with: ./scripts/user-create-workstation.sh"
 echo "  3. To set up CI/CD for custom images, see: docs/contributing/image-authoring-guide.md"
+

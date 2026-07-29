@@ -4,12 +4,17 @@ set -euo pipefail
 show_help() {
     echo "Usage: $0 [OPTIONS]"
     echo ""
-    echo "Builds the Antigravity Workstation custom image and optionally sets up"
-    echo "automated CI/CD (Cloud Build trigger + weekly scheduler)."
+    echo "Sets up CI/CD automation (Cloud Build trigger + weekly scheduler) and then"
+    echo "triggers the initial Antigravity Workstation image build through the pipeline."
+    echo ""
+    echo "By default, CI/CD is configured first, and the image build is triggered via"
+    echo "the Cloud Build trigger. Use --skip-cicd to perform a manual build without"
+    echo "CI/CD setup."
     echo ""
     echo "Options:"
     echo "  -h, --help               Show this help message"
-    echo "  --skip-cicd              Build image only, skip CI/CD automation setup"
+    echo "  --skip-cicd              Manual build only — skip CI/CD automation and"
+    echo "                           build directly via gcloud builds submit"
     echo "  --auto-approve           Skip interactive confirmation prompts"
     echo "  --dry-run                Validate without mutating (plan instead of apply, skip destructive commands)"
     echo "  --project <PROJECT_ID>   GCP Project ID (default: auto-detect)"
@@ -19,13 +24,13 @@ show_help() {
     echo "  --github-branch <BRANCH> Branch to trigger builds on (default: main)"
     echo ""
     echo "Examples:"
-    echo "  # Interactive mode"
+    echo "  # Interactive mode (CI/CD setup + triggered build)"
     echo "  $0"
     echo ""
-    echo "  # Image build only (headless)"
+    echo "  # Manual image build only (no CI/CD)"
     echo "  $0 --skip-cicd --project my-project --region europe-west2 --auto-approve"
     echo ""
-    echo "  # Full CI/CD setup (headless)"
+    echo "  # Full CI/CD setup + triggered build (headless)"
     echo "  $0 --project my-project --region europe-west2 --github-app-id 12345678 --github-repo https://github.com/my-org/my-repo --github-branch main --auto-approve"
     echo ""
 }
@@ -175,9 +180,9 @@ fi
 
 if [ "$AUTO_APPROVE" = false ]; then
     if [ "$SKIP_CICD" = true ]; then
-        read -rp "Proceed with image build? [Y/n]: " confirm
+        read -rp "Proceed with manual image build (no CI/CD)? [Y/n]: " confirm
     else
-        read -rp "Proceed with image build and CI/CD setup? [Y/n]: " confirm
+        read -rp "Proceed with CI/CD setup and triggered image build? [Y/n]: " confirm
     fi
     if [[ "${confirm:-Y}" =~ ^[Nn]$ ]]; then
         echo "Aborted."
@@ -185,34 +190,13 @@ if [ "$AUTO_APPROVE" = false ]; then
     fi
 fi
 
-# Step 3: Build & Push Image
+# Compute common variables used by both build paths
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 IMAGE_URI="${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}/${image_name}"
 SHORT_SHA=$(git -C "${REPO_ROOT}" rev-parse --short HEAD 2>/dev/null || echo "manual")
 
-if [ "$DRY_RUN" = true ]; then
-    echo "[DRY-RUN] Would run: gcloud builds submit ${REPO_ROOT} --config=custom-images/antigravity-workstation/image/cloudbuild.yaml --substitutions=_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA} --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --project=${project_id} --region=${region}"
-else
-    echo "Building Antigravity Workstation image..."
-    gcloud builds submit "${REPO_ROOT}" \
-      --config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
-      --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
-      --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
-      --project="${project_id}" \
-      --region="${region}"
-fi
-
-echo "Verifying image in Artifact Registry..."
-gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
-  --filter="package~antigravity-workstation" \
-  --project="${project_id}" \
-  --format="table(package,version,createTime)" \
-  --limit=3
-
-echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
-
-# Step 4: CI/CD Setup (skip if --skip-cicd)
+# Step 3: CI/CD Setup (skip if --skip-cicd)
 if [ "$SKIP_CICD" = false ]; then
     echo ""
     echo "--- Setting up CI/CD automation ---"
@@ -296,8 +280,8 @@ if [ "$SKIP_CICD" = false ]; then
         if [ "$DRY_RUN" = true ]; then
             echo "[DRY-RUN] Would run: gcloud builds triggers create github ${TRIGGER_NAME} --region=${region} --repository=projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME} --branch-pattern=^${github_branch}$ --build-config=custom-images/antigravity-workstation/image/cloudbuild.yaml --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --substitutions=_IMAGE_NAME=${IMAGE_URI} --project=${project_id}"
         else
-            echo "Creating Cloud Build trigger..."
-            gcloud builds triggers create github "${TRIGGER_NAME}" \
+            gcloud builds triggers create github \
+              --name="${TRIGGER_NAME}" \
               --region="${region}" \
               --repository="projects/${project_id}/locations/${region}/connections/${CONNECTION_NAME}/repositories/${REPO_LINK_NAME}" \
               --branch-pattern="^${github_branch}$" \
@@ -330,7 +314,65 @@ if [ "$SKIP_CICD" = false ]; then
               --project="${project_id}"
         fi
     fi
+
+    echo "✅ CI/CD automation configured."
 fi
+
+# Step 4: Build Image
+if [ "$SKIP_CICD" = false ]; then
+    # CI/CD path: trigger the build via the Cloud Build trigger
+    echo ""
+    echo "--- Triggering image build via CI/CD pipeline ---"
+    TRIGGER_NAME="antigravity-workstation-build"
+
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud builds triggers run ${TRIGGER_NAME} --region=${region} --branch=${github_branch} --project=${project_id}"
+    else
+        TRIGGER_ID=$(gcloud builds triggers describe "${TRIGGER_NAME}" --region="${region}" --project="${project_id}" --format="value(id)")
+        gcloud builds triggers run "${TRIGGER_NAME}" \
+          --region="${region}" \
+          --branch="${github_branch}" \
+          --project="${project_id}"
+
+        echo "Build triggered via CI/CD pipeline. Waiting for completion..."
+        # Get the latest build ID for this trigger
+        sleep 5  # Brief pause for build to register
+        BUILD_ID=$(gcloud builds list --project="${project_id}" --region="${region}" --filter="buildTriggerId=${TRIGGER_ID}" --limit=1 --format="value(id)")
+        if [ -n "$BUILD_ID" ]; then
+            echo "Build ID: ${BUILD_ID}"
+            echo "Streaming build logs..."
+            gcloud builds log "${BUILD_ID}" --project="${project_id}" --region="${region}" --stream 2>/dev/null || \
+                echo "Note: Log streaming ended. Check build status in Cloud Console."
+        else
+            echo "⚠️  Could not determine build ID. Check Cloud Build console for status."
+        fi
+    fi
+else
+    # Manual build path: gcloud builds submit directly
+    echo ""
+    echo "--- Building image manually via gcloud builds submit ---"
+
+    if [ "$DRY_RUN" = true ]; then
+        echo "[DRY-RUN] Would run: gcloud builds submit ${REPO_ROOT} --config=custom-images/antigravity-workstation/image/cloudbuild.yaml --substitutions=_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA} --service-account=projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com --project=${project_id} --region=${region}"
+    else
+        echo "Building Antigravity Workstation image..."
+        gcloud builds submit "${REPO_ROOT}" \
+          --config="custom-images/antigravity-workstation/image/cloudbuild.yaml" \
+          --substitutions="_IMAGE_NAME=${IMAGE_URI},SHORT_SHA=${SHORT_SHA}" \
+          --service-account="projects/${project_id}/serviceAccounts/my-workstation-cloudbuild-sa@${project_id}.iam.gserviceaccount.com" \
+          --project="${project_id}" \
+          --region="${region}"
+    fi
+fi
+
+echo "Verifying image in Artifact Registry..."
+gcloud artifacts docker images list "${region}-docker.pkg.dev/${project_id}/${artifact_registry_name}" \
+  --filter="package~antigravity-workstation" \
+  --project="${project_id}" \
+  --format="table(package,version,createTime)" \
+  --limit=3
+
+echo "✅ Image built and pushed: ${IMAGE_URI}:latest"
 
 # Step 5: Summary
 echo ""
