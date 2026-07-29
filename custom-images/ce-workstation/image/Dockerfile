@@ -2,6 +2,10 @@ FROM ghcr.io/astral-sh/uv:latest AS uv-source
 FROM oven/bun:latest AS bun-source
 
 FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
+LABEL com.google.cloud.workstations.port="80"
+LABEL com.google.cloud.workstations.machine_type="e2-standard-4"
+LABEL com.google.cloud.workstations.idle_timeout="21600"
+LABEL com.google.cloud.workstations.disk_size="100"
 
 RUN echo customising image... && \
     # install gemini-cli
@@ -12,7 +16,7 @@ RUN echo customising image... && \
     # install hashicorp tools
     wget -O - https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg && \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(grep -oP '(?<=UBUNTU_CODENAME=).*' /etc/os-release || lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list && \
-    apt-get update && apt-get install packer terraform && \
+    apt-get update && apt-get install -y packer terraform && \
     # install k9s
     wget https://github.com/derailed/k9s/releases/latest/download/k9s_linux_amd64.deb && \
     dpkg -i k9s_linux_amd64.deb && \
@@ -32,7 +36,7 @@ RUN echo customising image... && \
     curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" && \
     unzip awscliv2.zip && \
     ./aws/install && \
-    # Install the Pulumi SDK, including the cli and language runtimes.
+    # Install the Pulumi SDK (latest version)
     curl -fsSL https://get.pulumi.com/ | bash && \
     mv ~/.pulumi/bin/* /usr/local/bin && \
     # update and upgrade any system packages
@@ -80,4 +84,3 @@ COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
 # Copy runtime config (extensions, shell scripts, etc)
 COPY scripts/*.sh /etc/workstation-startup.d/
-
