@@ -6,3 +6,11 @@ resource "google_access_context_manager_access_policy" "policy" {
   title  = "Workstation VPC-SC Policy"
   scopes = ["projects/${var.project_number}"]
 }
+
+# Grant tenant user org-level ACM permissions so user-foundation can create service perimeters
+resource "google_organization_iam_member" "tenant_acm_admin" {
+  count  = var.enable_vpc_sc ? 1 : 0
+  org_id = trimprefix(var.organization_id, "organizations/")
+  role   = "roles/accesscontextmanager.policyAdmin"
+  member = "user:${var.workstation_user}"
+}

@@ -39,14 +39,9 @@ variable "access_policy_name" {
   default     = ""
 }
 
-variable "project_number" {
-  description = "GCP Project Number (numeric). Required when enable_vpc_sc = true."
-  type        = string
-  default     = ""
-}
 
 variable "perimeter_name" {
   description = "Name of the VPC SC service perimeter."
   type        = string
-  default     = "vertex-ai-perimeter"
+  default     = "vertex_ai_perimeter"
 }
