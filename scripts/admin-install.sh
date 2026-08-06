@@ -248,6 +248,56 @@ else
         echo "Appended enable_vpc_sc to terraform.tfvars"
     else
         enable_vpc_sc=$(grep '^enable_vpc_sc' terraform.tfvars | cut -d '=' -f 2 | tr -d ' ' || echo "false")
+        if [ "$enable_vpc_sc" = "true" ]; then
+            existing_org=$(grep '^organization_id' terraform.tfvars | cut -d '"' -f 2 || echo "")
+            existing_pn=$(grep '^project_number' terraform.tfvars | cut -d '"' -f 2 || echo "")
+            echo ""
+            echo "VPC Service Controls already configured:"
+            echo "  Organization ID:  ${existing_org}"
+            echo "  Project Number:   ${existing_pn}"
+            if [ -z "$AUTO_APPROVE" ]; then
+                read -rp "Keep these settings? [Y/n]: " keep_vpc_sc
+                if [[ "$keep_vpc_sc" =~ ^[Nn]$ ]]; then
+                    # Re-prompt for org
+                    echo "Fetching available organizations..."
+                    mapfile -t org_lines < <(gcloud organizations list --format='csv[no-heading](name,displayName)' 2>/dev/null)
+                    if [ ${#org_lines[@]} -eq 0 ]; then
+                        echo "⚠️  No organizations found. Enter manually."
+                        read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+                    elif [ ${#org_lines[@]} -eq 1 ]; then
+                        organization_id=$(echo "${org_lines[0]}" | cut -d',' -f1)
+                        org_name=$(echo "${org_lines[0]}" | cut -d',' -f2)
+                        echo "✅ Using organization: ${org_name} (${organization_id})"
+                    else
+                        echo "Available organizations:"
+                        for i in "${!org_lines[@]}"; do
+                            org_id=$(echo "${org_lines[$i]}" | cut -d',' -f1)
+                            org_name=$(echo "${org_lines[$i]}" | cut -d',' -f2)
+                            echo "  $((i+1)). ${org_name} (${org_id})"
+                        done
+                        read -rp "Select organization [1]: " org_choice
+                        org_choice=${org_choice:-1}
+                        org_index=$((org_choice - 1))
+                        organization_id=$(echo "${org_lines[$org_index]}" | cut -d',' -f1)
+                        org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
+                        echo "✅ Selected: ${org_name} (${organization_id})"
+                    fi
+                    # Normalize
+                    organization_id="${organization_id#organizations/}"
+                    organization_id="organizations/${organization_id}"
+                    project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
+                    if [ -z "$project_number" ]; then
+                        read -rp "Enter Project Number: " project_number
+                    else
+                        echo "✅ Auto-detected project number: ${project_number}"
+                    fi
+                    # Update tfvars
+                    sed -i.bak "s|^organization_id = .*|organization_id = \"${organization_id}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
+                    sed -i.bak "s|^project_number = .*|project_number = \"${project_number}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
+                    echo "Updated VPC-SC settings in terraform.tfvars"
+                fi
+            fi
+        fi
     fi
 
     if grep -q '^project_id' terraform.tfvars; then
@@ -308,6 +358,8 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
         echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
         export GOOGLE_OAUTH_ACCESS_TOKEN
         GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+        # Set quota project so org-level APIs (e.g. Access Context Manager) bill correctly
+        export GOOGLE_CLOUD_QUOTA_PROJECT="${project_id}"
     fi
 fi
 
