@@ -2,3 +2,5 @@ project_id       = "<YOUR_PROJECT_ID>"
 region           = "europe-west2"
 workstation_name = "my-workstation"
 workstation_user = "<YOUR_USER>@<YOUR_DOMAIN>.altostrat.com"
+tf_sa            = "terraform-provisioner-sa@<YOUR_PROJECT_ID>.iam.gserviceaccount.com"
+

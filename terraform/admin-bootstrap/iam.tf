@@ -94,10 +94,7 @@ resource "google_project_iam_member" "tenant_policy_admin" {
   member  = "user:${var.workstation_user}"
 }
 
-#### Grant Tenant User Antigravity 2.0 / Gemini Code Assist access ####
-# Antigravity uses the same backend as Gemini Code Assist (cloudaicompanion).
-# Required roles per docs: cloudaicompanion.user, cloudaicompanion.codeToolsUser
-# aiplatform.user kept for Vertex AI notebook/model access.
+#### Grant Tenant User AI Platform access for Antigravity 2.0 ####
 resource "google_project_iam_member" "tenant_aiplatform_user" {
   project = var.project_id
   role    = "roles/aiplatform.user"
@@ -114,4 +111,34 @@ resource "google_project_iam_member" "tenant_cloudaicompanion_codetools" {
   project = var.project_id
   role    = "roles/cloudaicompanion.codeToolsUser"
   member  = "user:${var.workstation_user}"
+}
+
+#### Terraform Provisioning Service Account ####
+
+resource "google_service_account" "terraform_sa" {
+  account_id   = "terraform-provisioner-sa"
+  display_name = "Terraform Infrastructure Provisioner Service Account"
+}
+
+# Allow tenant user / admin to impersonate the provisioning SA
+resource "google_service_account_iam_member" "user_impersonate_tf_sa" {
+  service_account_id = google_service_account.terraform_sa.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = "user:${var.workstation_user}"
+}
+
+# Grant the provisioning SA the permissions required across foundation and workstation phases
+resource "google_project_iam_member" "tf_sa_roles" {
+  for_each = toset([
+    "roles/workstations.admin",
+    "roles/compute.networkAdmin",
+    "roles/artifactregistry.admin",
+    "roles/iam.serviceAccountAdmin",
+    "roles/resourcemanager.projectIamAdmin",
+    "roles/aiplatform.user",
+    "roles/secretmanager.admin"
+  ])
+  project = var.project_id
+  role    = each.key
+  member  = "serviceAccount:${google_service_account.terraform_sa.email}"
 }
