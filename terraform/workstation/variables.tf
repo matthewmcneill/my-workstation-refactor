@@ -56,6 +56,13 @@ variable "idle_timeout" {
   default     = 21600
 }
 
+variable "running_timeout" {
+  description = "Maximum time in seconds a workstation can run continuously before auto-stop. Prevents cost blowout from workstations that never idle."
+  type        = number
+  default     = 43200 # 12 hours
+}
+
+
 variable "workstation_image" {
   description = "The container image to use for the workstation."
   type        = string
