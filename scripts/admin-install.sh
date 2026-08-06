@@ -126,6 +126,9 @@ if [ ! -f "terraform.tfvars" ]; then
                 org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
                 echo "✅ Selected: ${org_name} (${organization_id})"
             fi
+            # Normalize: ensure organizations/ prefix regardless of input format
+            organization_id="${organization_id#organizations/}"
+            organization_id="organizations/${organization_id}"
             project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
             if [ -z "$project_number" ]; then
                 read -rp "Enter Project Number: " project_number
@@ -222,6 +225,9 @@ else
                     org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
                     echo "✅ Selected: ${org_name} (${organization_id})"
                 fi
+                # Normalize: ensure organizations/ prefix regardless of input format
+                organization_id="${organization_id#organizations/}"
+                organization_id="organizations/${organization_id}"
                 project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
                 if [ -z "$project_number" ]; then
                     read -rp "Enter Project Number: " project_number
