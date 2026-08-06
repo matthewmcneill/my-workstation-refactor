@@ -129,8 +129,6 @@ if [ ! -f "terraform.tfvars" ]; then
             # Normalize: ensure organizations/ prefix regardless of input format
             organization_id="${organization_id#organizations/}"
             organization_id="organizations/${organization_id}"
-            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
-            echo "✅ Project number: ${project_number}"
         else
             enable_vpc_sc="false"
         fi
@@ -146,7 +144,6 @@ enable_vpc_sc = ${enable_vpc_sc}
 EOF
     if [ "$enable_vpc_sc" = "true" ]; then
         echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
-        echo "project_number = \"${project_number}\"" >> terraform.tfvars
     fi
     echo "Saved configuration to terraform.tfvars"
 else
@@ -224,8 +221,6 @@ else
                 # Normalize: ensure organizations/ prefix regardless of input format
                 organization_id="${organization_id#organizations/}"
                 organization_id="organizations/${organization_id}"
-                project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
-                echo "✅ Project number: ${project_number}"
             else
                 enable_vpc_sc="false"
             fi
@@ -235,7 +230,6 @@ else
         echo "enable_vpc_sc = ${enable_vpc_sc}" >> terraform.tfvars
         if [ "$enable_vpc_sc" = "true" ]; then
             echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
-            echo "project_number = \"${project_number}\"" >> terraform.tfvars
         fi
         echo "Appended enable_vpc_sc to terraform.tfvars"
     else
@@ -251,11 +245,8 @@ else
             # Normalize org ID
             organization_id="${organization_id#organizations/}"
             organization_id="organizations/${organization_id}"
-            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
-            echo "✅ Project number: ${project_number}"
             # Update tfvars
             sed -i.bak "s|^organization_id = .*|organization_id = \"${organization_id}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
-            sed -i.bak "s|^project_number = .*|project_number = \"${project_number}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
         fi
     fi
 

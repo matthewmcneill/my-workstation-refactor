@@ -32,9 +32,4 @@ variable "organization_id" {
   default     = null
 }
 
-variable "project_number" {
-  description = "GCP Project Number (numeric). Required when enable_vpc_sc = true."
-  type        = string
-  default     = null
-}
 
