@@ -28,7 +28,8 @@ resource "google_workstations_workstation_config" "default" {
     }
   }
 
-  idle_timeout = "${var.idle_timeout}s"
+  idle_timeout    = "${var.idle_timeout}s"
+  running_timeout = "${var.running_timeout}s"
 
   container {
     image = var.workstation_image

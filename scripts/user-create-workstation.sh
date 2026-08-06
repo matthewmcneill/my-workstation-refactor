@@ -253,6 +253,7 @@ fi
 port=80
 machine_type="e2-standard-4"
 idle_timeout=21600
+running_timeout=43200
 disk_size=100
 
 if [[ ! "${selected_image}" == *"us-central1-docker.pkg.dev/cloud-workstations-images/predefined/"* ]]; then
@@ -274,11 +275,13 @@ if [[ ! "${selected_image}" == *"us-central1-docker.pkg.dev/cloud-workstations-i
     extracted_port=$(parse_label "com.google.cloud.workstations.port")
     extracted_machine=$(parse_label "com.google.cloud.workstations.machine_type")
     extracted_timeout=$(parse_label "com.google.cloud.workstations.idle_timeout")
+    extracted_running_timeout=$(parse_label "com.google.cloud.workstations.running_timeout")
     extracted_disk=$(parse_label "com.google.cloud.workstations.disk_size")
 
     if [ -n "$extracted_port" ]; then port="$extracted_port"; fi
     if [ -n "$extracted_machine" ]; then machine_type="$extracted_machine"; fi
     if [ -n "$extracted_timeout" ]; then idle_timeout="$extracted_timeout"; fi
+    if [ -n "$extracted_running_timeout" ]; then running_timeout="$extracted_running_timeout"; fi
     if [ -n "$extracted_disk" ]; then disk_size="$extracted_disk"; fi
 fi
 
@@ -321,6 +324,7 @@ module "workstation" {
   workstation_image         = var.workstation_image
   machine_type              = var.machine_type
   idle_timeout              = var.idle_timeout
+  running_timeout           = var.running_timeout
   workstation_disk_size     = var.workstation_disk_size
   workstation_cluster_name  = var.workstation_cluster_name
   artifact_registry_name    = var.artifact_registry_name
@@ -337,6 +341,7 @@ variable "workstation_user" { type = string }
 variable "workstation_image" { type = string }
 variable "machine_type" { type = string }
 variable "idle_timeout" { type = number }
+variable "running_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
 variable "workstation_cluster_name" { type = string }
 variable "artifact_registry_name" { type = string }
@@ -410,6 +415,7 @@ workstation_user          = "${workstation_user}"
 workstation_image         = "${selected_image}"
 machine_type              = "${machine_type}"
 idle_timeout              = ${idle_timeout}
+running_timeout           = ${running_timeout}
 workstation_disk_size     = ${disk_size}
 workstation_cluster_name  = "${cluster_name}"
 artifact_registry_name    = "${artifact_registry_name}"
