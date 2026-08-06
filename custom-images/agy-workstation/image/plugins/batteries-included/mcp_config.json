@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "google-cloud-logging": {
+      "authProviderType": "google_credentials",
+      "serverUrl": "https://logging.googleapis.com/mcp"
+    },
+    "google-cloud-monitoring": {
+      "authProviderType": "google_credentials",
+      "serverUrl": "https://monitoring.googleapis.com/mcp"
+    },
+    "google-developer-knowledge": {
+      "authProviderType": "google_credentials",
+      "serverUrl": "https://developerknowledge.googleapis.com/mcp"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+steps:
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['build', '-t', '$_IMAGE_URL', '--build-arg', 'BASE_IMAGE=$_BASE_IMAGE', '-f', '$_CONTEXT/Dockerfile', '$_CONTEXT']
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', '$_IMAGE_URL']
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+images:
+  - '$_IMAGE_URL'
+substitutions:
+  _IMAGE_URL: 'europe-west2-docker.pkg.dev/${PROJECT_ID}/workstation-images/claude-workstation:latest'
+  _BASE_IMAGE: 'europe-west2-docker.pkg.dev/${PROJECT_ID}/workstation-images/ce-workstation:latest'
+  _CONTEXT: '.'
