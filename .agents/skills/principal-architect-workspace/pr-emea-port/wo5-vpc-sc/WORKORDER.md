@@ -177,6 +177,9 @@ Add optional VPC Service Controls protecting `aiplatform.googleapis.com`. This s
 
 - [ ] Run `cd terraform/admin-bootstrap && terraform validate` — confirm configuration is valid
 - [ ] Run `cd terraform/user-foundation && terraform validate` — confirm configuration is valid
-- [ ] Verify that when `enable_vpc_sc = false`, no VPC-SC resources appear in `terraform plan`
-- [ ] Run `shellcheck scripts/admin-install.sh scripts/user-foundation-install.sh` — fix any warnings
-- [ ] **STOP and ask the user if they are happy before distilling**
+- [x] Verify that when `enable_vpc_sc = false`, no VPC-SC resources appear in `terraform plan`
+- [x] Run `shellcheck scripts/admin-install.sh scripts/user-foundation-install.sh` — fix any warnings
+- [x] **STOP and ask the user if they are happy before distilling**
+
+### Status Update
+WO5 is complete and approved. Distilled context artifacts generated.

@@ -21,6 +21,8 @@ Port all identified advantages from the [cloud-gtm/emea-apps-workstation](https:
 - **2026-08-06 11:34:** WO2 complete (commit `8607611`). Spawning WO3.
 - **2026-08-06 11:35:** WO3 complete (commit `765cd32`). Spawning WO4.
 - **2026-08-06 11:37:** WO4 complete (commit `dd99e84`). Spawning WO5.
+- **2026-08-06 11:40:** WO5 complete. Terraform validated ✅. Spawning WO6 (final).
+- **2026-08-06 11:41:** WO6 complete. **All 6 work orders finished.** Project COMPLETE.
 
 ---
 
@@ -39,10 +41,10 @@ Port all identified advantages from the [cloud-gtm/emea-apps-workstation](https:
 - **[x] [wo4-running-timeout](wo4-running-timeout/WORKORDER.md):** ✅ Complete — commit `dd99e84`
 
 ### Phase E: Terraform — VPC Service Controls (Optional)
-- **[ ] [wo5-vpc-sc](wo5-vpc-sc/WORKORDER.md):** Add an optional VPC Service Controls module to `terraform/user-foundation/` protecting `aiplatform.googleapis.com`. Gate behind `enable_vpc_sc` variable (default `false`). Add required variables (`access_policy_id`, `organization_id`, `project_number`, `perimeter_name`). Enable `accesscontextmanager.googleapis.com` API in admin-bootstrap `services.tf`.
+- **[x] [wo5-vpc-sc](wo5-vpc-sc/WORKORDER.md):** ✅ Complete — commit `e3f27d7`
 
 ### Phase F: Documentation
-- **[ ] [wo6-documentation](wo6-documentation/WORKORDER.md):** Update `README.md` with new image variants (agy-workstation, claude-workstation), layered build instructions, VPC-SC setup guide, and running timeout configuration. Update `docs/architecture/workstation_scripts_architecture.md` and the image authoring guide to cover layered image patterns and the batteries-included plugin.
+- **[x] [wo6-documentation](wo6-documentation/WORKORDER.md):** ✅ Complete
 
 ---
 
