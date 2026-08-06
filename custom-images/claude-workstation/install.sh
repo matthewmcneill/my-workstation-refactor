@@ -58,6 +58,7 @@ else
     gcloud builds submit image/ \
         --config=image/cloudbuild.yaml \
         --substitutions="_BASE_IMAGE=$BASE_IMAGE,_IMAGE_URL=$IMAGE_URL" \
+        --service-account="projects/$PROJECT_ID/serviceAccounts/my-workstation-cloudbuild-sa@${PROJECT_ID}.iam.gserviceaccount.com" \
         --project="$PROJECT_ID" \
         --region="$REGION"
 fi
