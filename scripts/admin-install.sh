@@ -102,10 +102,35 @@ if [ ! -f "terraform.tfvars" ]; then
         read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
         if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
             enable_vpc_sc="true"
-            read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+            # List available organizations and let user select
+            echo "Fetching available organizations..."
+            mapfile -t org_lines < <(gcloud organizations list --format='csv[no-heading](name,displayName)' 2>/dev/null)
+            if [ ${#org_lines[@]} -eq 0 ]; then
+                echo "⚠️  No organizations found. Enter manually."
+                read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+            elif [ ${#org_lines[@]} -eq 1 ]; then
+                organization_id=$(echo "${org_lines[0]}" | cut -d',' -f1)
+                org_name=$(echo "${org_lines[0]}" | cut -d',' -f2)
+                echo "✅ Using organization: ${org_name} (${organization_id})"
+            else
+                echo "Available organizations:"
+                for i in "${!org_lines[@]}"; do
+                    org_id=$(echo "${org_lines[$i]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[$i]}" | cut -d',' -f2)
+                    echo "  $((i+1)). ${org_name} (${org_id})"
+                done
+                read -rp "Select organization [1]: " org_choice
+                org_choice=${org_choice:-1}
+                org_index=$((org_choice - 1))
+                organization_id=$(echo "${org_lines[$org_index]}" | cut -d',' -f1)
+                org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
+                echo "✅ Selected: ${org_name} (${organization_id})"
+            fi
             project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
             if [ -z "$project_number" ]; then
                 read -rp "Enter Project Number: " project_number
+            else
+                echo "✅ Auto-detected project number: ${project_number}"
             fi
         else
             enable_vpc_sc="false"
@@ -173,10 +198,35 @@ else
             read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
             if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
                 enable_vpc_sc="true"
-                read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+                # List available organizations and let user select
+                echo "Fetching available organizations..."
+                mapfile -t org_lines < <(gcloud organizations list --format='csv[no-heading](name,displayName)' 2>/dev/null)
+                if [ ${#org_lines[@]} -eq 0 ]; then
+                    echo "⚠️  No organizations found. Enter manually."
+                    read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+                elif [ ${#org_lines[@]} -eq 1 ]; then
+                    organization_id=$(echo "${org_lines[0]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[0]}" | cut -d',' -f2)
+                    echo "✅ Using organization: ${org_name} (${organization_id})"
+                else
+                    echo "Available organizations:"
+                    for i in "${!org_lines[@]}"; do
+                        org_id=$(echo "${org_lines[$i]}" | cut -d',' -f1)
+                        org_name=$(echo "${org_lines[$i]}" | cut -d',' -f2)
+                        echo "  $((i+1)). ${org_name} (${org_id})"
+                    done
+                    read -rp "Select organization [1]: " org_choice
+                    org_choice=${org_choice:-1}
+                    org_index=$((org_choice - 1))
+                    organization_id=$(echo "${org_lines[$org_index]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
+                    echo "✅ Selected: ${org_name} (${organization_id})"
+                fi
                 project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
                 if [ -z "$project_number" ]; then
                     read -rp "Enter Project Number: " project_number
+                else
+                    echo "✅ Auto-detected project number: ${project_number}"
                 fi
             else
                 enable_vpc_sc="false"
