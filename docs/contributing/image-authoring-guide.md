@@ -36,17 +36,20 @@ To allow workstation provisioning scripts (`user-create-workstation.sh`) to auto
 | `com.google.cloud.workstations.machine_type` | Compute Engine machine type required | `e2-standard-4` | `e2-standard-8`, `n2-standard-4` |
 | `com.google.cloud.workstations.idle_timeout` | Idle auto-shutdown timeout (in seconds) | `21600` (6h) | `7200` (2h), `21600` (6h) |
 | `com.google.cloud.workstations.disk_size` | Persistent disk size required (in GB) | `100` | `100`, `200` |
+| `com.google.cloud.workstations.running_timeout` | Maximum continuous running timeout (in seconds) | `43200` (12h) | `21600` (6h), `43200` (12h) |
 
 ### Example Dockerfile Annotations
 
 ```dockerfile
-FROM us-central1-docker.pkg.dev/cloud-workstations-images/predefined/code-oss:latest
+ARG BASE_IMAGE=europe-west2-docker.pkg.dev/my-project/workstation-images/ce-workstation:latest
+FROM ${BASE_IMAGE}
 
 # Annotate hardware and runtime requirements
 LABEL com.google.cloud.workstations.port="80"
 LABEL com.google.cloud.workstations.machine_type="e2-standard-4"
 LABEL com.google.cloud.workstations.idle_timeout="21600"
 LABEL com.google.cloud.workstations.disk_size="100"
+LABEL com.google.cloud.workstations.running_timeout="43200"
 
 # Custom package installations
 RUN apt-get update && apt-get install -y jq yq curl git
@@ -54,12 +57,72 @@ RUN apt-get update && apt-get install -y jq yq curl git
 
 ---
 
+## Layered Images
+
+Layered container images allow specialized tools, plugins, or AI assistant environments (`agy-workstation`, `claude-workstation`) to extend the base developer image (`ce-workstation`) without duplicating base tool installation or environment setup.
+
+### 1. `ARG BASE_IMAGE` Dockerfile Pattern
+
+Derived images MUST use an `ARG BASE_IMAGE` parameter at the top of the `Dockerfile` so the base image can be dynamically overridden during build:
+
+```dockerfile
+ARG BASE_IMAGE=europe-west2-docker.pkg.dev/my-project/workstation-images/ce-workstation:latest
+FROM ${BASE_IMAGE}
+
+# Add custom binaries, scripts, or plugin configs
+```
+
+### 2. Cloud Build Pattern with `_BASE_IMAGE` Substitution
+
+When defining `cloudbuild.yaml` for a layered image, pass `_BASE_IMAGE` as a build argument:
+
+```yaml
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '--build-arg'
+      - 'BASE_IMAGE=${_BASE_IMAGE}'
+      - '-t'
+      - '${_IMAGE_URI}'
+      - 'custom-images/agy-workstation/image/'
+
+substitutions:
+  _BASE_IMAGE: 'europe-west2-docker.pkg.dev/${PROJECT_ID}/workstation-images/ce-workstation:latest'
+  _IMAGE_URI: 'europe-west2-docker.pkg.dev/${PROJECT_ID}/workstation-images/agy-workstation:latest'
+
+images:
+  - '${_IMAGE_URI}'
+```
+
+### 3. Startup Scripts (`/etc/workstation-startup.d/`)
+
+Custom container initializations are executed via bash scripts in `/etc/workstation-startup.d/`. Scripts are executed in numerical lexicographical order.
+
+**Script Numbering Convention**:
+- **`300-301` series**: Reserved for base `ce-workstation` initializations (e.g. `300-vscode-defaults.sh`, `301-zsh-setup.sh`).
+- **`302+` series**: Reserved for downstream layered image initializations (e.g. `302-copy-plugins.sh`, `303-claude-config.sh`) to ensure base defaults exist before layer execution.
+
+### 4. Batteries-Included Plugin Structure
+
+The `agy-workstation` image bundles pre-baked Antigravity capabilities via a `batteries-included` plugin:
+- **Location**: Pre-packaged under `/etc/antigravity/plugins/batteries-included/`.
+- **Contents**:
+  - `mcp_servers/`: MCP configuration definitions.
+  - `agents/`: Custom agent roles (e.g. `code-reviewer`, `fullstack-architect`).
+  - `rules/`: Project rules and guidelines.
+  - `skills/`: Custom skills definitions.
+- **Boot Sync**: On workstation startup, a 302-series script automatically syncs these resources into `$HOME/.gemini/` if they do not already exist, preserving user customizations while ensuring baseline tooling availability.
+
+---
+
 ## Reference Implementation
 
-The default CE workstation image in [`custom-images/ce-workstation/image/Dockerfile`](../../custom-images/ce-workstation/image/Dockerfile) serves as a production-grade working example. It demonstrates:
-- Extending the Google base image (`code-oss:latest`).
-- Pre-installing developer tools (`gcloud`, `terraform`, `packer`, `k9s`, `glab`, `gh`, `aws`, `az`, `pulumi`, `uv`, `bun`, `ollama`).
-- Copying custom startup scripts into `/etc/workstation-startup.d/`.
+The default CE workstation image in [`custom-images/ce-workstation/image/Dockerfile`](../../custom-images/ce-workstation/image/Dockerfile) and layered images (`custom-images/agy-workstation/image/Dockerfile`) serve as production-grade examples. They demonstrate:
+- Extending base images using `ARG BASE_IMAGE`.
+- Pre-installing developer tools (`gcloud`, `terraform`, `packer`, `k9s`, `glab`, `gh`, `helm`, `ffmpeg`, `maven`).
+- Copying ordered custom startup scripts into `/etc/workstation-startup.d/`.
+
 
 ---
 

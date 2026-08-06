@@ -118,16 +118,57 @@ You can create multiple workstations — each is fully independent.
 
 ---
 
-## Available Images
+## Container Images
 
 | Image | Description | Port | Machine | Disk |
 |-------|-------------|------|---------|------|
-| **`ce-workstation`** | Browser-based Code OSS with CE developer tooling (terraform, gcloud, gh, etc.) | 80 | e2-standard-4 | 100 GB |
-| **`antigravity-workstation`** | Full GUI desktop (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, Chrome, and all CE tooling | 80 | e2-standard-4 | 100 GB |
+| **`ce-workstation`** | Base developer image. Pre-installed CLI tools (`gcloud`, `terraform`, `gh`, `helm`, `ffmpeg`, `maven`, etc.), Google Chrome, Zsh with Spaceship prompt and auto-suggestions, VS Code with dark theme and pre-installed extensions. | 80 | e2-standard-4 | 100 GB |
+| **`agy-workstation`** | Layered on `ce-workstation`. Pre-baked Antigravity plugins (batteries-included: MCP servers, code-reviewer agent, fullstack-architect agent, coding rules, skills). Removes Gemini Code Assist extension. Auto-configures `$HOME/.gemini` on first boot. | 80 | e2-standard-4 | 100 GB |
+| **`claude-workstation`** | Layered on `ce-workstation`. Pre-installed Claude Code (`@anthropic-ai/claude-code`). BYOL (Bring Your Own License) — users must supply their own Anthropic credentials. Removes Gemini Code Assist extension. | 80 | e2-standard-4 | 100 GB |
+| **`antigravity-workstation`** | Full GUI desktop (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, Chrome, and all CE tooling. | 80 | e2-standard-4 | 100 GB |
 
-Hardware requirements are embedded as Docker `LABEL` metadata in each image's Dockerfile. When you create a workstation, the scripts extract these labels automatically — no manual configuration needed.
+Hardware requirements and timeouts are embedded as Docker `LABEL` metadata in each image's Dockerfile. When you create a workstation, the scripts extract these labels automatically — no manual configuration needed.
 
 See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to build your own custom images.
+
+### Layered Image Architecture
+
+Custom images follow a modular, layered build hierarchy:
+
+- **`ce-workstation` is the universal base image**, containing shared developer CLI tools, Zsh configuration, VS Code defaults, and system libraries.
+- **Specialized images layer on top** (`agy-workstation`, `claude-workstation`) using the Docker `ARG BASE_IMAGE` pattern.
+- **Automated rebuilding**: A `ce-workstation` rebuild triggers downstream rebuilds for all dependent layered images.
+- **Building layered images**: Pass `--base-image` to specify an explicit base image URL:
+  ```bash
+  ./custom-images/agy-workstation/install.sh --base-image europe-west2-docker.pkg.dev/<PROJECT_ID>/workstation-images/ce-workstation:latest
+  ```
+
+### Developer Experience (DX) Features
+
+All workstations come equipped with enhanced DX defaults:
+- **Zsh Shell**: Pre-configured with Spaceship prompt, `zsh-autosuggestions`, and `zsh-syntax-highlighting`.
+- **Seeded Shell History**: Pre-populated shell history with common GCP, Docker, Kubernetes, and Terraform commands for fast autocompletion.
+- **VS Code Integration**: Pre-configured dark theme, Zsh set as default terminal, and pre-installed extensions (including Excalidraw extension).
+- **CLI & GUI Utilities**: `code .` command works directly from the terminal, and Google Chrome is pre-installed for web previewing and debugging.
+
+---
+
+## Operations & Security
+
+### Max Running Timeout
+
+To prevent unexpected compute costs from workstations running continuously:
+- Workstations automatically shut down after reaching the maximum running duration specified by `running_timeout` (default: **12 hours / 43200 seconds**).
+- Can be configured per-image via Docker `LABEL com.google.cloud.workstations.running_timeout="43200"` or set via the Terraform `running_timeout` variable.
+
+### VPC Service Controls (Optional)
+
+For environments requiring strict data protection and exfiltration prevention:
+- **Protected Service**: Secures Vertex AI / AI Platform (`aiplatform.googleapis.com`) behind a VPC-SC Service Perimeter.
+- **Configurable**: Gated behind the `enable_vpc_sc` Terraform variable (default: `false`).
+- **Phase 1 (Admin Bootstrap)**: When `enable_vpc_sc = true`, an Access Policy is created. This step requires GCP Organization-level superadmin privileges or `roles/accesscontextmanager.policyAdmin`.
+- **Phase 2 (User Foundation)**: Provisions the Service Perimeter enclosing the workstation VPC and project resources.
+- **How to Enable**: Set `enable_vpc_sc = true` during `./scripts/admin-install.sh` or in `terraform.tfvars`.
 
 ---
 
@@ -145,18 +186,26 @@ See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to 
 │   ├── user-configure-github-cicd.sh # CI/CD: GitHub PAT + Cloud Build connection
 │   └── nuke-all.sh                   # Complete teardown (supports --skip-admin)
 ├── terraform/
-│   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts)
-│   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Cluster, Registry)
+│   ├── admin-bootstrap/              # Phase 1 IaC (IAM, APIs, Service Accounts, optional VPC-SC Access Policy)
+│   ├── user-foundation/              # Phase 2 IaC (VPC, NAT, Cluster, Registry, optional VPC-SC Perimeter)
 │   ├── workstation/                  # Phase 3 reusable workstation module
 │   └── active-workstations/          # Phase 3 per-instance state (created dynamically)
 ├── custom-images/
-│   ├── ce-workstation/               # CE developer image (Code OSS)
-│   │   ├── install.sh               # Build + optional CI/CD setup
-│   │   ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│   ├── ce-workstation/               # Base CE developer image (Code OSS)
+│   │   ├── install.sh                # Build + optional CI/CD setup
+│   │   ├── image/                    # Dockerfile, cloudbuild.yaml, scripts
+│   │   └── README.md
+│   ├── agy-workstation/              # Layered Antigravity image (batteries-included plugin)
+│   │   ├── install.sh                # Build + optional CI/CD setup
+│   │   ├── image/                    # Dockerfile, cloudbuild.yaml, scripts, plugins
+│   │   └── README.md
+│   ├── claude-workstation/           # Layered Claude Code image
+│   │   ├── install.sh                # Build + optional CI/CD setup
+│   │   ├── image/                    # Dockerfile, cloudbuild.yaml, scripts
 │   │   └── README.md
 │   └── antigravity-workstation/      # GUI desktop image (XFCE4 + KasmVNC)
-│       ├── install.sh               # Build + optional CI/CD setup
-│       ├── image/                   # Dockerfile, cloudbuild.yaml, scripts
+│       ├── install.sh                # Build + optional CI/CD setup
+│       ├── image/                    # Dockerfile, cloudbuild.yaml, scripts
 │       └── README.md
 └── docs/
     ├── architecture/
@@ -171,9 +220,10 @@ See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to 
 
 ## Lifecycle & Teardown
 
-### Idle Timeout
+### Idle Timeout & Running Timeout
 
-Workstations auto-stop after the idle timeout configured in their Docker `LABEL` metadata (default: 6 hours). This prevents unnecessary compute costs.
+- **Idle Timeout**: Workstations auto-stop after remaining idle for the configured timeout (default: 6 hours / 21600 seconds).
+- **Max Running Timeout**: Workstations automatically shut down after running continuously for the max running duration (default: 12 hours / 43200 seconds).
 
 ### Destroy a Single Workstation
 
@@ -222,16 +272,18 @@ All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `
 
 | Script | Phase | Purpose |
 |--------|-------|---------|
-| `admin-install.sh` | 1 | Enable APIs, create SAs, grant IAM roles |
+| `admin-install.sh` | 1 | Enable APIs, create SAs, grant IAM roles, optional VPC-SC Access Policy |
 | `admin-uninstall.sh` | 1 | Reverse admin bootstrap |
-| `user-foundation-install.sh` | 2 | Deploy VPC, NAT, cluster, Artifact Registry |
+| `user-foundation-install.sh` | 2 | Deploy VPC, NAT, cluster, Artifact Registry, optional VPC-SC Perimeter |
 | `user-foundation-uninstall.sh` | 2 | Destroy foundation infrastructure |
 | `user-create-workstation.sh` | 3 | Interactive workstation provisioning with image discovery |
 | `user-destroy-workstation.sh` | 3 | Destroy a specific workstation instance |
 | `user-configure-github-cicd.sh` | CI/CD | Store GitHub PAT + create Cloud Build connection |
 | `nuke-all.sh` | All | Full teardown (`--skip-admin`, `--delete-state`) |
-| `ce-workstation/install.sh` | 4 | Build CE image + optional CI/CD triggers |
-| `antigravity-workstation/install.sh` | 4 | Build Antigravity image + optional CI/CD triggers |
+| `ce-workstation/install.sh` | 4 | Build CE base image + optional CI/CD triggers |
+| `agy-workstation/install.sh` | 4 | Build AGY layered image + optional CI/CD triggers |
+| `claude-workstation/install.sh` | 4 | Build Claude layered image + optional CI/CD triggers |
+| `antigravity-workstation/install.sh` | 4 | Build Antigravity GUI image + optional CI/CD triggers |
 
 ---
 
@@ -241,3 +293,4 @@ All scripts support `--help`, `--auto-approve`, `--dry-run`, and `--project` / `
 - [**IAM Role Rationale (ADR)**](docs/architecture/adr_iam_role_rationale.md) — security justification for each of the 10 IAM role grants
 - [**Image Authoring Guide**](docs/contributing/image-authoring-guide.md) — how to build custom images with Docker LABEL metadata
 - [**End-to-End Test Plan**](docs/architecture/admin_bootstrap_test_plan.md) — verification checkpoints for all 4 phases
+
