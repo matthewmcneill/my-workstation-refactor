@@ -12,4 +12,5 @@ runuser user -- /opt/code-oss/bin/codeoss-cloudworkstations \
     --install-extension charliermarsh.ruff \
     --install-extension dracula-theme.theme-dracula \
     --install-extension humao.rest-client \
-    --install-extension PKief.material-icon-theme &
+    --install-extension PKief.material-icon-theme \
+    --install-extension pomdtr.excalidraw-editor &

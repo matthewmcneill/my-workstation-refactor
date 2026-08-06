@@ -37,3 +37,4 @@ terraform.rc
 # Ignore Firebase debug logs
 *-debug.log.DS_Store
 fix_scripts.py
+.DS_Store

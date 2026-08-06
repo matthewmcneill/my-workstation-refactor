@@ -39,6 +39,9 @@ RUN echo customising image... && \
     # Install the Pulumi SDK (latest version)
     curl -fsSL https://get.pulumi.com/ | bash && \
     mv ~/.pulumi/bin/* /usr/local/bin && \
+    # add helm apt repo
+    curl -fsSL https://packages.buildkite.com/helm-linux/helm-debian/gpgkey | gpg --dearmor | tee /usr/share/keyrings/helm.gpg > /dev/null && \
+    echo "deb [signed-by=/usr/share/keyrings/helm.gpg] https://packages.buildkite.com/helm-linux/helm-debian/any/ any main" | tee /etc/apt/sources.list.d/helm-stable-debian.list && \
     # update and upgrade any system packages
     apt-get update && apt-get -y upgrade && \
     # install packages
@@ -68,6 +71,9 @@ RUN echo customising image... && \
         gh \
         dotnet-sdk-10.0 \
         xclip \
+        helm \
+        ffmpeg \
+        maven \
         && apt-get remove --purge --auto-remove -y \
         && rm -rf /var/lib/apt/lists/* \
         && \
@@ -77,10 +83,23 @@ RUN echo customising image... && \
     curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh"  | bash && \
     mv kustomize /usr/local/bin/
 
+ENV ZSH=/opt/workstation/zsh
+RUN git clone https://github.com/zsh-users/zsh-autosuggestions /opt/workstation/zsh/plugins/zsh-autosuggestions \
+  && git clone https://github.com/zdharma-zmirror/fast-syntax-highlighting.git /opt/workstation/zsh/plugins/fast-syntax-highlighting \
+  && git clone https://github.com/zsh-users/zsh-completions.git /opt/workstation/zsh/plugins/zsh-completions \
+  && git clone https://github.com/spaceship-prompt/spaceship-prompt.git /opt/workstation/zsh/themes/spaceship
+
+RUN apt-get update && apt-get install -y fonts-liberation libgtk-3-0 libxkbcommon0 xdg-utils \
+ && wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+ && dpkg -i google-chrome*.deb \
+ && rm google-chrome-stable_current_amd64.deb
+
 COPY --from=uv-source /uv /usr/local/bin/uv
 COPY --from=uv-source /uvx /usr/local/bin/uvx
 COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
+
+RUN ln -s /opt/code-oss/bin/remote-cli/code-oss-cloud-workstations /opt/code-oss/bin/remote-cli/code || true
 
 # Copy runtime config (extensions, shell scripts, etc)
 COPY scripts/*.sh /etc/workstation-startup.d/
