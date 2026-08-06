@@ -345,7 +345,10 @@ variable "running_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
 variable "workstation_cluster_name" { type = string }
 variable "artifact_registry_name" { type = string }
-variable "tf_sa" { type = string, default = "" }
+variable "tf_sa" {
+  type    = string
+  default = ""
+}
 EOF
 
 cat <<EOF > provider.tf
