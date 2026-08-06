@@ -27,7 +27,7 @@ Add a `running_timeout` (max running duration) variable and configuration to the
 
 ### 1. Add Terraform Variable
 
-- [ ] **Modify `terraform/workstation/variables.tf`** — Add a new variable after the existing `idle_timeout` variable:
+- [x] **Modify `terraform/workstation/variables.tf`** — Add a new variable after the existing `idle_timeout` variable:
   ```hcl
   variable "running_timeout" {
     description = "Maximum time in seconds a workstation can run continuously before auto-stop. Prevents cost blowout from workstations that never idle."
@@ -38,7 +38,7 @@ Add a `running_timeout` (max running duration) variable and configuration to the
 
 ### 2. Add Terraform Configuration
 
-- [ ] **Modify `terraform/workstation/workstation.tf`** — Add `running_timeout` to the `google_workstations_workstation_config` resource, immediately after the existing `idle_timeout` line (currently line 31):
+- [x] **Modify `terraform/workstation/workstation.tf`** — Add `running_timeout` to the `google_workstations_workstation_config` resource, immediately after the existing `idle_timeout` line (currently line 31):
   ```hcl
   running_timeout = "${var.running_timeout}s"
   ```
@@ -50,18 +50,26 @@ Add a `running_timeout` (max running duration) variable and configuration to the
 
 ### 3. Update Workstation Creation Script
 
-- [ ] **Modify `scripts/user-create-workstation.sh`** — Read the script first to understand the existing pattern for reading container LABEL metadata (it already reads `machine_type`, `disk_size`, `idle_timeout`, `port` from Docker image LABELs). Add `running_timeout` to the same pattern:
+- [x] **Modify `scripts/user-create-workstation.sh`** — Read the script first to understand the existing pattern for reading container LABEL metadata (it already reads `machine_type`, `disk_size`, `idle_timeout`, `port` from Docker image LABELs). Add `running_timeout` to the same pattern:
   - Extract `running_timeout` LABEL from the container image metadata (same mechanism as existing `idle_timeout`)
   - Pass it through to Terraform as `-var running_timeout=<value>`
   - Use `43200` as the default fallback if the LABEL is not present
 
 ### 4. Update Example tfvars
 
-- [ ] **Check if `terraform/workstation/terraform.tfvars.example` exists**. If it does, add `running_timeout = 43200` to it as an example.
+- [x] **Check if `terraform/workstation/terraform.tfvars.example` exists**. If it does, add `running_timeout = 43200` to it as an example.
 
 ## Verification
 
-- [ ] Run `cd terraform/workstation && terraform validate` — confirm configuration is valid
-- [ ] Verify the `running_timeout` line appears correctly in `workstation.tf` with the `"${var.running_timeout}s"` format (matching `idle_timeout` pattern)
-- [ ] Verify `user-create-workstation.sh` correctly reads and passes the `running_timeout` variable
-- [ ] **STOP and ask the user if they are happy before distilling**
+- [x] Run `cd terraform/workstation && terraform validate` — confirm configuration is valid
+- [x] Verify the `running_timeout` line appears correctly in `workstation.tf` with the `"${var.running_timeout}s"` format (matching `idle_timeout` pattern)
+- [x] Verify `user-create-workstation.sh` correctly reads and passes the `running_timeout` variable
+- [x] **STOP and ask the user if they are happy before distilling**
+
+## Status Update
+
+- **Status:** COMPLETED
+- **Created At:** 2026-08-06T11:35:49+01:00
+- **Completed At:** 2026-08-06T11:36:50+01:00
+- **Commit:** `dd99e84` (`feat(workstation): add max running timeout to prevent cost blowout`)
+- **Summary:** Added `running_timeout` variable (default 43200s), wired `running_timeout = "${var.running_timeout}s"` in workstation config, updated `scripts/user-create-workstation.sh` label parsing and tfvars generation, updated example tfvars, validated terraform configuration, and distilled context into `.agents/skills/principal-architect-workspace/pr-emea-port/wo4-running-timeout/`.
