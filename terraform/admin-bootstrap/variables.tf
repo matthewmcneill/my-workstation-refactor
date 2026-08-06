@@ -20,3 +20,16 @@ variable "tf_sa" {
   default     = ""
 }
 
+variable "enable_vpc_sc" {
+  description = "Enable VPC Service Controls for Vertex AI. Requires org-level permissions."
+  type        = bool
+  default     = false
+}
+
+variable "organization_id" {
+  description = "GCP Organization ID (e.g. 'organizations/123456789'). Required when enable_vpc_sc = true."
+  type        = string
+  default     = null
+}
+
+

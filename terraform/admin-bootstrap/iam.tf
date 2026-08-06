@@ -101,6 +101,18 @@ resource "google_project_iam_member" "tenant_aiplatform_user" {
   member  = "user:${var.workstation_user}"
 }
 
+resource "google_project_iam_member" "tenant_cloudaicompanion_user" {
+  project = var.project_id
+  role    = "roles/cloudaicompanion.user"
+  member  = "user:${var.workstation_user}"
+}
+
+resource "google_project_iam_member" "tenant_cloudaicompanion_codetools" {
+  project = var.project_id
+  role    = "roles/cloudaicompanion.codeToolsUser"
+  member  = "user:${var.workstation_user}"
+}
+
 #### Terraform Provisioning Service Account ####
 
 resource "google_service_account" "terraform_sa" {
@@ -124,10 +136,10 @@ resource "google_project_iam_member" "tf_sa_roles" {
     "roles/iam.serviceAccountAdmin",
     "roles/resourcemanager.projectIamAdmin",
     "roles/aiplatform.user",
-    "roles/secretmanager.admin"
+    "roles/secretmanager.admin",
+    "roles/accesscontextmanager.policyAdmin"
   ])
   project = var.project_id
   role    = each.key
   member  = "serviceAccount:${google_service_account.terraform_sa.email}"
 }
-

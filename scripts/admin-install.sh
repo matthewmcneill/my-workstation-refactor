@@ -97,11 +97,54 @@ if [ ! -f "terraform.tfvars" ]; then
     fi
     validate_argolis_email "$workstation_user"
 
+    # VPC Service Controls (optional)
+    if [ -z "$AUTO_APPROVE" ]; then
+        read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
+        if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
+            enable_vpc_sc="true"
+            # List available organizations and let user select
+            echo "Fetching available organizations..."
+            mapfile -t org_lines < <(gcloud organizations list --format='csv[no-heading](name,displayName)' 2>/dev/null)
+            if [ ${#org_lines[@]} -eq 0 ]; then
+                echo "⚠️  No organizations found. Enter manually."
+                read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+            elif [ ${#org_lines[@]} -eq 1 ]; then
+                organization_id=$(echo "${org_lines[0]}" | cut -d',' -f1)
+                org_name=$(echo "${org_lines[0]}" | cut -d',' -f2)
+                echo "✅ Using organization: ${org_name} (${organization_id})"
+            else
+                echo "Available organizations:"
+                for i in "${!org_lines[@]}"; do
+                    org_id=$(echo "${org_lines[$i]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[$i]}" | cut -d',' -f2)
+                    echo "  $((i+1)). ${org_name} (${org_id})"
+                done
+                read -rp "Select organization [1]: " org_choice
+                org_choice=${org_choice:-1}
+                org_index=$((org_choice - 1))
+                organization_id=$(echo "${org_lines[$org_index]}" | cut -d',' -f1)
+                org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
+                echo "✅ Selected: ${org_name} (${organization_id})"
+            fi
+            # Normalize: ensure organizations/ prefix regardless of input format
+            organization_id="${organization_id#organizations/}"
+            organization_id="organizations/${organization_id}"
+        else
+            enable_vpc_sc="false"
+        fi
+    else
+        enable_vpc_sc="false"
+    fi
+
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
 workstation_user = "${workstation_user}"
+enable_vpc_sc = ${enable_vpc_sc}
 EOF
+    if [ "$enable_vpc_sc" = "true" ]; then
+        echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
+    fi
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
@@ -146,6 +189,67 @@ else
         echo "Appended workstation_user to terraform.tfvars"
     fi
 
+    if ! grep -q '^enable_vpc_sc' terraform.tfvars; then
+        if [ -z "$AUTO_APPROVE" ]; then
+            read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
+            if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
+                enable_vpc_sc="true"
+                # List available organizations and let user select
+                echo "Fetching available organizations..."
+                mapfile -t org_lines < <(gcloud organizations list --format='csv[no-heading](name,displayName)' 2>/dev/null)
+                if [ ${#org_lines[@]} -eq 0 ]; then
+                    echo "⚠️  No organizations found. Enter manually."
+                    read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+                elif [ ${#org_lines[@]} -eq 1 ]; then
+                    organization_id=$(echo "${org_lines[0]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[0]}" | cut -d',' -f2)
+                    echo "✅ Using organization: ${org_name} (${organization_id})"
+                else
+                    echo "Available organizations:"
+                    for i in "${!org_lines[@]}"; do
+                        org_id=$(echo "${org_lines[$i]}" | cut -d',' -f1)
+                        org_name=$(echo "${org_lines[$i]}" | cut -d',' -f2)
+                        echo "  $((i+1)). ${org_name} (${org_id})"
+                    done
+                    read -rp "Select organization [1]: " org_choice
+                    org_choice=${org_choice:-1}
+                    org_index=$((org_choice - 1))
+                    organization_id=$(echo "${org_lines[$org_index]}" | cut -d',' -f1)
+                    org_name=$(echo "${org_lines[$org_index]}" | cut -d',' -f2)
+                    echo "✅ Selected: ${org_name} (${organization_id})"
+                fi
+                # Normalize: ensure organizations/ prefix regardless of input format
+                organization_id="${organization_id#organizations/}"
+                organization_id="organizations/${organization_id}"
+            else
+                enable_vpc_sc="false"
+            fi
+        else
+            enable_vpc_sc="false"
+        fi
+        echo "enable_vpc_sc = ${enable_vpc_sc}" >> terraform.tfvars
+        if [ "$enable_vpc_sc" = "true" ]; then
+            echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
+        fi
+        echo "Appended enable_vpc_sc to terraform.tfvars"
+    else
+        enable_vpc_sc=$(grep '^enable_vpc_sc' terraform.tfvars | cut -d '=' -f 2 | tr -d ' ' || echo "false")
+        if [ "$enable_vpc_sc" = "true" ]; then
+            existing_org=$(grep '^organization_id' terraform.tfvars | cut -d '"' -f 2 || echo "")
+            if [ -n "$AUTO_APPROVE" ]; then
+                organization_id="$existing_org"
+            else
+                read -rp "Organization ID [${existing_org}]: " organization_id
+                organization_id="${organization_id:-$existing_org}"
+            fi
+            # Normalize org ID
+            organization_id="${organization_id#organizations/}"
+            organization_id="organizations/${organization_id}"
+            # Update tfvars
+            sed -i.bak "s|^organization_id = .*|organization_id = \"${organization_id}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
+        fi
+    fi
+
     if grep -q '^project_id' terraform.tfvars; then
         sed -i.bak "s/^project_id = .*/project_id = \"${project_id}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
     else
@@ -179,7 +283,26 @@ if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] Would run: gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project=${project_id}"
 else
     echo "Enabling core GCP APIs required for Terraform..."
-    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project="${project_id}"
+    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com accesscontextmanager.googleapis.com --project="${project_id}"
+fi
+
+# Ensure org-level Access Context Manager permissions when VPC-SC is enabled
+if [ "$enable_vpc_sc" = "true" ]; then
+    org_number="${organization_id#organizations/}"
+    current_user=$(gcloud config get account 2>/dev/null)
+    echo "Checking org-level Access Context Manager permissions..."
+    if ! gcloud organizations get-iam-policy "$org_number" \
+        --filter="bindings.members:user:${current_user} AND bindings.role:roles/accesscontextmanager.policyAdmin" \
+        --format="value(bindings.role)" 2>/dev/null | grep -q "policyAdmin"; then
+        echo "Granting roles/accesscontextmanager.policyAdmin at org level..."
+        gcloud organizations add-iam-policy-binding "$org_number" \
+            --member="user:${current_user}" \
+            --role="roles/accesscontextmanager.policyAdmin" \
+            --quiet
+        echo "✅ Org-level Access Context Manager permission granted"
+    else
+        echo "✅ Org-level Access Context Manager permission already present"
+    fi
 fi
 
 state_bucket="${project_id}-tfstate"
@@ -204,6 +327,8 @@ if [ -z "${GOOGLE_OAUTH_ACCESS_TOKEN:-}" ]; then
         echo "⚠️  ADC not found — using gcloud access token for Terraform auth."
         export GOOGLE_OAUTH_ACCESS_TOKEN
         GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+        # Set quota project so org-level APIs (e.g. Access Context Manager) bill correctly
+        export GOOGLE_CLOUD_QUOTA_PROJECT="${project_id}"
     fi
 fi
 
@@ -221,23 +346,17 @@ if [ "$DRY_RUN" = true ]; then
 else
     terraform apply $AUTO_APPROVE || { echo >&2 "❌ terraform apply failed"; exit 1; }
     tf_sa_email=$(terraform output -raw terraform_sa_email 2>/dev/null || echo "")
-    if [ -n "$tf_sa_email" ]; then
-        if grep -q '^tf_sa' terraform.tfvars; then
-            sed -i.bak "s/^tf_sa = .*/tf_sa = \"${tf_sa_email}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
-        else
-            echo "tf_sa = \"${tf_sa_email}\"" >> terraform.tfvars
-        fi
-    fi
 fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"
 echo ""
 echo "Resources provisioned:"
 echo "  • Provisioner Service Account: ${tf_sa_email}"
-echo "  • Workstation Service Accounts: my-workstation-sa, my-workstation-cloudbuild-sa, my-workstation-scheduler-sa"
+echo "  • Service Accounts: my-workstation-sa, my-workstation-cloudbuild-sa, my-workstation-scheduler-sa"
 echo "  • IAM roles granted to tenant user (${workstation_user})"
 echo "  • Secret Manager secret: github-pat-secret (empty — will be populated during CI/CD setup)"
-echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations, aiplatform, cloudaicompanion"
+echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations, aiplatform, cloudaicompanion, accesscontextmanager"
+echo "  • VPC Service Controls: ${enable_vpc_sc:-false}"
 echo ""
 echo "Next steps:"
 echo "  1. The tenant user can now run: ./scripts/user-foundation-install.sh"
