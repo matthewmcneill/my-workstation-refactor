@@ -346,13 +346,6 @@ if [ "$DRY_RUN" = true ]; then
 else
     terraform apply $AUTO_APPROVE || { echo >&2 "❌ terraform apply failed"; exit 1; }
     tf_sa_email=$(terraform output -raw terraform_sa_email 2>/dev/null || echo "")
-    if [ -n "$tf_sa_email" ]; then
-        if grep -q '^tf_sa' terraform.tfvars; then
-            sed -i.bak "s/^tf_sa = .*/tf_sa = \"${tf_sa_email}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
-        else
-            echo "tf_sa = \"${tf_sa_email}\"" >> terraform.tfvars
-        fi
-    fi
 fi
 echo ""
 echo "✅ Admin Bootstrap Complete!"
