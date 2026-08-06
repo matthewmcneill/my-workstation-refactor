@@ -28,15 +28,17 @@ custom-images/<image-name>/
 
 ## Docker `LABEL` Metadata Taxonomy
 
-To allow workstation provisioning scripts (`user-create-workstation.sh`) to automatically configure hardware resources for a custom image without requiring manual input from the user, image authors MUST annotate their `Dockerfile` using the standard `LABEL` taxonomy:
+To allow workstation provisioning scripts (`user-create-workstation.sh`) to automatically configure hardware resources for a custom image without requiring manual input from the user, image authors SHOULD annotate their `Dockerfile` using the standard `LABEL` taxonomy.
+
+> **Note**: These labels provide **recommended defaults** for the workstation creation script. They do not restrict the image to specific machine types or configurations — all values can be overridden at creation time via CLI flags (e.g. `--machine-type`, `--disk-size`). The `port` label is the only one that is image-intrinsic and should always match the container's listening port.
 
 | Label Key | Description | Default Fallback | Example Value |
 | --- | --- | --- | --- |
 | `com.google.cloud.workstations.port` | Container port for web preview/IDE access | `80` | `80` (Code OSS), `8888` (Jupyter) |
-| `com.google.cloud.workstations.machine_type` | Compute Engine machine type required | `e2-standard-4` | `e2-standard-8`, `n2-standard-4` |
-| `com.google.cloud.workstations.idle_timeout` | Idle auto-shutdown timeout (in seconds) | `21600` (6h) | `7200` (2h), `21600` (6h) |
-| `com.google.cloud.workstations.disk_size` | Persistent disk size required (in GB) | `100` | `100`, `200` |
-| `com.google.cloud.workstations.running_timeout` | Maximum continuous running timeout (in seconds) | `43200` (12h) | `21600` (6h), `43200` (12h) |
+| `com.google.cloud.workstations.machine_type` | Recommended Compute Engine machine type | `e2-standard-4` | `e2-standard-8`, `n2-standard-4` |
+| `com.google.cloud.workstations.idle_timeout` | Recommended idle auto-shutdown timeout (in seconds) | `21600` (6h) | `7200` (2h), `21600` (6h) |
+| `com.google.cloud.workstations.disk_size` | Recommended persistent disk size (in GB) | `100` | `100`, `200` |
+| `com.google.cloud.workstations.running_timeout` | Recommended max continuous running timeout (in seconds) | `43200` (12h) | `21600` (6h), `43200` (12h) |
 
 ### Example Dockerfile Annotations
 
