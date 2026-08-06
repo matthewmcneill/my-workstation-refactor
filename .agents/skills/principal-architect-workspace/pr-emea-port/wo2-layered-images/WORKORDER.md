@@ -252,4 +252,7 @@ Also review the existing install.sh pattern at:
 - [ ] Run `shellcheck` on all startup scripts
 - [ ] Verify the install.sh scripts are executable and have correct `--base-image` flag handling
 - [ ] Verify `.gitkeep` exists in `agy-workstation/image/plugins/`
-- [ ] **STOP and ask the user if they are happy before distilling**
+- [x] **STOP and ask the user if they are happy before distilling**
+
+## Status Update
+- Work Order 2 (Layered Images) is fully executed. Code is committed and the session has been distilled.

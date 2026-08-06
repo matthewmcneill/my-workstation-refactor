@@ -136,7 +136,8 @@ resource "google_project_iam_member" "tf_sa_roles" {
     "roles/iam.serviceAccountAdmin",
     "roles/resourcemanager.projectIamAdmin",
     "roles/aiplatform.user",
-    "roles/secretmanager.admin"
+    "roles/secretmanager.admin",
+    "roles/accesscontextmanager.policyAdmin"
   ])
   project = var.project_id
   role    = each.key

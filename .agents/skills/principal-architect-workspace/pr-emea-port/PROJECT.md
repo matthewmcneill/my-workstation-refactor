@@ -16,22 +16,27 @@ Port all identified advantages from the [cloud-gtm/emea-apps-workstation](https:
 
 - **2026-08-06:** Project created. Decomposition pending user approval.
 - **2026-08-06 11:23:** User approved 6-WO decomposition. All open questions resolved. Producing WORKORDERs.
+- **2026-08-06 11:29:** User granted blanket approval for all workers. Spawning WO1.
+- **2026-08-06 11:31:** WO1 complete (commit `e616da4`). Spawning WO2.
+- **2026-08-06 11:34:** WO2 complete (commit `8607611`). Spawning WO3.
+- **2026-08-06 11:35:** WO3 complete (commit `765cd32`). Spawning WO4.
+- **2026-08-06 11:37:** WO4 complete (commit `dd99e84`). Spawning WO5.
 
 ---
 
 ## Work Order Ledger
 
 ### Phase A: CE Workstation DX Polish (base image)
-- **[ ] [wo1-dx-polish](wo1-dx-polish/WORKORDER.md):** Add Zsh theming (Spaceship + plugins), VS Code defaults startup script, seeded shell history, and pre-baked VS Code extensions (Open-VSX method) to the `ce-workstation` base image. Also add `helm`, `ffmpeg`, `maven`, `google-chrome-stable` to the Dockerfile if missing. Adds `code` command symlink.
+- **[x] [wo1-dx-polish](wo1-dx-polish/WORKORDER.md):** ✅ Complete — commit `e616da4`
 
 ### Phase B: Layered Image Architecture
-- **[ ] [wo2-layered-images](wo2-layered-images/WORKORDER.md):** Refactor the ce-workstation Dockerfile to support `BASE_IMAGE` build arg pattern. Create a new `custom-images/agy-workstation/` layered image (Dockerfile + cloudbuild.yaml) that extends ce-workstation with pre-baked Antigravity plugins, MCP config, startup scripts (`302_init_agy.sh`), and removal of Gemini Code Assist extension. Create `custom-images/claude-workstation/` layered image with Claude Code install and tailored startup scripts. Update `install.sh` scripts to support layered builds with `--base-image` flag.
+- **[x] [wo2-layered-images](wo2-layered-images/WORKORDER.md):** ✅ Complete — commit `8607611`
 
 ### Phase C: Batteries-Included Plugin
-- **[ ] [wo3-batteries-plugin](wo3-batteries-plugin/WORKORDER.md):** Create the `batteries-included` Antigravity plugin bundle under `custom-images/agy-workstation/image/plugins/` containing: `plugin.json`, `mcp_config.json` (Cloud Logging, Cloud Monitoring, Developer Knowledge MCP servers), `agents/code-reviewer/agent.md`, `agents/fullstack-architect/agent.md`, `rules/git-conventions.md`, `rules/ui-design-system.md`, `skills/rest-api-designer/SKILL.md`, `skills/web-accessibility/SKILL.md`.
+- **[x] [wo3-batteries-plugin](wo3-batteries-plugin/WORKORDER.md):** ✅ Complete — commit `765cd32`
 
 ### Phase D: Terraform — Max Running Timeout
-- **[ ] [wo4-running-timeout](wo4-running-timeout/WORKORDER.md):** Add `max_running_duration` variable and configuration to `terraform/workstation/workstation.tf` and `terraform/workstation/variables.tf`. Default 12 hours (43200s). Update the `user-create-workstation.sh` script to read a `running_timeout` LABEL from container metadata if present.
+- **[x] [wo4-running-timeout](wo4-running-timeout/WORKORDER.md):** ✅ Complete — commit `dd99e84`
 
 ### Phase E: Terraform — VPC Service Controls (Optional)
 - **[ ] [wo5-vpc-sc](wo5-vpc-sc/WORKORDER.md):** Add an optional VPC Service Controls module to `terraform/user-foundation/` protecting `aiplatform.googleapis.com`. Gate behind `enable_vpc_sc` variable (default `false`). Add required variables (`access_policy_id`, `organization_id`, `project_number`, `perimeter_name`). Enable `accesscontextmanager.googleapis.com` API in admin-bootstrap `services.tf`.

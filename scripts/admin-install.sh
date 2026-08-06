@@ -97,11 +97,33 @@ if [ ! -f "terraform.tfvars" ]; then
     fi
     validate_argolis_email "$workstation_user"
 
+    # VPC Service Controls (optional)
+    if [ -z "$AUTO_APPROVE" ]; then
+        read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
+        if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
+            enable_vpc_sc="true"
+            read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
+            if [ -z "$project_number" ]; then
+                read -rp "Enter Project Number: " project_number
+            fi
+        else
+            enable_vpc_sc="false"
+        fi
+    else
+        enable_vpc_sc="false"
+    fi
+
     cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
 workstation_user = "${workstation_user}"
+enable_vpc_sc = ${enable_vpc_sc}
 EOF
+    if [ "$enable_vpc_sc" = "true" ]; then
+        echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
+        echo "project_number = \"${project_number}\"" >> terraform.tfvars
+    fi
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
@@ -146,6 +168,32 @@ else
         echo "Appended workstation_user to terraform.tfvars"
     fi
 
+    if ! grep -q '^enable_vpc_sc' terraform.tfvars; then
+        if [ -z "$AUTO_APPROVE" ]; then
+            read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
+            if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
+                enable_vpc_sc="true"
+                read -rp "Enter Organization ID (e.g. organizations/123456789): " organization_id
+                project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
+                if [ -z "$project_number" ]; then
+                    read -rp "Enter Project Number: " project_number
+                fi
+            else
+                enable_vpc_sc="false"
+            fi
+        else
+            enable_vpc_sc="false"
+        fi
+        echo "enable_vpc_sc = ${enable_vpc_sc}" >> terraform.tfvars
+        if [ "$enable_vpc_sc" = "true" ]; then
+            echo "organization_id = \"${organization_id}\"" >> terraform.tfvars
+            echo "project_number = \"${project_number}\"" >> terraform.tfvars
+        fi
+        echo "Appended enable_vpc_sc to terraform.tfvars"
+    else
+        enable_vpc_sc=$(grep '^enable_vpc_sc' terraform.tfvars | cut -d '=' -f 2 | tr -d ' ' || echo "false")
+    fi
+
     if grep -q '^project_id' terraform.tfvars; then
         sed -i.bak "s/^project_id = .*/project_id = \"${project_id}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
     else
@@ -179,7 +227,7 @@ if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] Would run: gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project=${project_id}"
 else
     echo "Enabling core GCP APIs required for Terraform..."
-    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com --project="${project_id}"
+    gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com accesscontextmanager.googleapis.com --project="${project_id}"
 fi
 
 state_bucket="${project_id}-tfstate"
@@ -237,7 +285,8 @@ echo "  • Provisioner Service Account: ${tf_sa_email}"
 echo "  • Service Accounts: my-workstation-sa, my-workstation-cloudbuild-sa, my-workstation-scheduler-sa"
 echo "  • IAM roles granted to tenant user (${workstation_user})"
 echo "  • Secret Manager secret: github-pat-secret (empty — will be populated during CI/CD setup)"
-echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations, aiplatform, cloudaicompanion"
+echo "  • APIs enabled: serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, compute, workstations, aiplatform, cloudaicompanion, accesscontextmanager"
+echo "  • VPC Service Controls: ${enable_vpc_sc:-false}"
 echo ""
 echo "Next steps:"
 echo "  1. The tenant user can now run: ./scripts/user-foundation-install.sh"
