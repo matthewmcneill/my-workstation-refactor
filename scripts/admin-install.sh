@@ -129,12 +129,8 @@ if [ ! -f "terraform.tfvars" ]; then
             # Normalize: ensure organizations/ prefix regardless of input format
             organization_id="${organization_id#organizations/}"
             organization_id="organizations/${organization_id}"
-            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
-            if [ -z "$project_number" ]; then
-                read -rp "Enter Project Number: " project_number
-            else
-                echo "✅ Auto-detected project number: ${project_number}"
-            fi
+            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
+            echo "✅ Project number: ${project_number}"
         else
             enable_vpc_sc="false"
         fi
@@ -228,12 +224,8 @@ else
                 # Normalize: ensure organizations/ prefix regardless of input format
                 organization_id="${organization_id#organizations/}"
                 organization_id="organizations/${organization_id}"
-                project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || true)
-                if [ -z "$project_number" ]; then
-                    read -rp "Enter Project Number: " project_number
-                else
-                    echo "✅ Auto-detected project number: ${project_number}"
-                fi
+                project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
+                echo "✅ Project number: ${project_number}"
             else
                 enable_vpc_sc="false"
             fi
@@ -250,20 +242,17 @@ else
         enable_vpc_sc=$(grep '^enable_vpc_sc' terraform.tfvars | cut -d '=' -f 2 | tr -d ' ' || echo "false")
         if [ "$enable_vpc_sc" = "true" ]; then
             existing_org=$(grep '^organization_id' terraform.tfvars | cut -d '"' -f 2 || echo "")
-            existing_pn=$(grep '^project_number' terraform.tfvars | cut -d '"' -f 2 || echo "")
             if [ -n "$AUTO_APPROVE" ]; then
                 organization_id="$existing_org"
-                project_number="$existing_pn"
             else
                 read -rp "Organization ID [${existing_org}]: " organization_id
                 organization_id="${organization_id:-$existing_org}"
-                auto_pn=$(gcloud projects describe "$project_id" --format='value(projectNumber)' 2>/dev/null || echo "$existing_pn")
-                read -rp "Project Number [${auto_pn}]: " project_number
-                project_number="${project_number:-$auto_pn}"
             fi
             # Normalize org ID
             organization_id="${organization_id#organizations/}"
             organization_id="organizations/${organization_id}"
+            project_number=$(gcloud projects describe "$project_id" --format='value(projectNumber)')
+            echo "✅ Project number: ${project_number}"
             # Update tfvars
             sed -i.bak "s|^organization_id = .*|organization_id = \"${organization_id}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
             sed -i.bak "s|^project_number = .*|project_number = \"${project_number}\"|" terraform.tfvars && rm -f terraform.tfvars.bak
