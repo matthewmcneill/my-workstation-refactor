@@ -57,7 +57,7 @@ else
     echo "Building with Cloud Build..."
     gcloud builds submit image/ \
         --config=image/cloudbuild.yaml \
-        --substitutions="_BASE_IMAGE=$BASE_IMAGE,_IMAGE_URL=$IMAGE_URL,_REGION=$REGION,_REPO=$REPO" \
+        --substitutions="_BASE_IMAGE=$BASE_IMAGE,_IMAGE_URL=$IMAGE_URL" \
         --project="$PROJECT_ID" \
         --region="$REGION"
 fi
