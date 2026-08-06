@@ -295,6 +295,25 @@ else
     gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com storage.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com accesscontextmanager.googleapis.com --project="${project_id}"
 fi
 
+# Ensure org-level Access Context Manager permissions when VPC-SC is enabled
+if [ "$enable_vpc_sc" = "true" ]; then
+    org_number="${organization_id#organizations/}"
+    current_user=$(gcloud config get account 2>/dev/null)
+    echo "Checking org-level Access Context Manager permissions..."
+    if ! gcloud organizations get-iam-policy "$org_number" \
+        --filter="bindings.members:user:${current_user} AND bindings.role:roles/accesscontextmanager.policyAdmin" \
+        --format="value(bindings.role)" 2>/dev/null | grep -q "policyAdmin"; then
+        echo "Granting roles/accesscontextmanager.policyAdmin at org level..."
+        gcloud organizations add-iam-policy-binding "$org_number" \
+            --member="user:${current_user}" \
+            --role="roles/accesscontextmanager.policyAdmin" \
+            --quiet
+        echo "✅ Org-level Access Context Manager permission granted"
+    else
+        echo "✅ Org-level Access Context Manager permission already present"
+    fi
+fi
+
 state_bucket="${project_id}-tfstate"
 echo "Checking if Terraform state bucket gs://${state_bucket} exists..."
 if ! gcloud storage buckets describe "gs://${state_bucket}" >/dev/null 2>&1; then
