@@ -115,8 +115,13 @@ if [[ ! "${workstation_name}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || [ "${#wor
 fi
 
 # Auto-detect project and region from foundation tfvars if available
+ws_defaults="$(dirname "$0")/../terraform/user-foundation/workstation-defaults.auto.tfvars"
 foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
-if [ -f "$foundation_tfvars" ]; then
+if [ -f "$ws_defaults" ]; then
+    def_project_id=$(tfvars_read "project_id" "$ws_defaults")
+    def_region=$(tfvars_read "region" "$ws_defaults")
+    [ -z "$def_region" ] && def_region="europe-west2"
+elif [ -f "$foundation_tfvars" ]; then
     def_project_id=$(tfvars_read "project_id" "$foundation_tfvars")
     def_region=$(tfvars_read "region" "$foundation_tfvars")
     [ -z "$def_region" ] && def_region="europe-west2"
@@ -171,11 +176,11 @@ if [ ! -d "$foundation_dir/.terraform" ]; then
 fi
 
 # Auto-detect cluster and registry names from foundation terraform output
-if [ -z "$OPT_CLUSTER_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
-    OPT_CLUSTER_NAME=$(cd "$foundation_dir" && terraform output -raw workstation_cluster_id 2>/dev/null || echo "")
+if [ -z "$OPT_CLUSTER_NAME" ] && [ -f "$ws_defaults" ]; then
+    OPT_CLUSTER_NAME=$(tfvars_read "workstation_cluster_name" "$ws_defaults")
 fi
-if [ -z "$OPT_REGISTRY_NAME" ] && [ -d "$foundation_dir/.terraform" ]; then
-    OPT_REGISTRY_NAME=$(cd "$foundation_dir" && terraform output -raw artifact_registry_name 2>/dev/null || echo "")
+if [ -z "$OPT_REGISTRY_NAME" ] && [ -f "$ws_defaults" ]; then
+    OPT_REGISTRY_NAME=$(tfvars_read "artifact_registry_name" "$ws_defaults")
 fi
 cluster_name="${OPT_CLUSTER_NAME:-my-workstation-cluster}"
 artifact_registry_name="${OPT_REGISTRY_NAME:-workstation-images}"
@@ -307,12 +312,8 @@ ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
 mkdir -p "${ws_dir}"
 cd "${ws_dir}"
 
-if [ -z "${OPT_TF_SA:-}" ]; then
-    if [ -f "../../admin-bootstrap/terraform.tfvars" ]; then
-        OPT_TF_SA=$(tfvars_read "tf_sa" "../../admin-bootstrap/terraform.tfvars")
-    elif [ -f "../../user-foundation/terraform.tfvars" ]; then
-        OPT_TF_SA=$(tfvars_read "tf_sa" "../../user-foundation/terraform.tfvars")
-    fi
+if [ -z "${OPT_TF_SA:-}" ] && [ -f "../../user-foundation/workstation-defaults.auto.tfvars" ]; then
+    OPT_TF_SA=$(tfvars_read "tf_sa" "../../user-foundation/workstation-defaults.auto.tfvars")
 fi
 
 cat <<EOF > main.tf

@@ -106,8 +106,11 @@ fi
 
 # Region
 def_region=""
+ws_defaults="$(dirname "$0")/../terraform/user-foundation/workstation-defaults.auto.tfvars"
 foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
-if [ -f "$foundation_tfvars" ]; then
+if [ -f "$ws_defaults" ]; then
+    def_region=$(tfvars_read "region" "$ws_defaults")
+elif [ -f "$foundation_tfvars" ]; then
     def_region=$(tfvars_read "region" "$foundation_tfvars")
 fi
 if [ -z "$def_region" ]; then
