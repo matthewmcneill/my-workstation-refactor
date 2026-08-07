@@ -24,6 +24,13 @@ resource "google_project_iam_member" "my_workstation_sa_metric_writer" {
   member  = "serviceAccount:${google_service_account.my_workstation_sa.email}"
 }
 
+# required for headless/daemon Antigravity processes
+resource "google_project_iam_member" "my_workstation_sa_aiplatform_user" {
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = "serviceAccount:${google_service_account.my_workstation_sa.email}"
+}
+
 # required to allow the user to SSH access
 resource "google_service_account_iam_member" "my_workstation_sa_service_account_user" {
   service_account_id = google_service_account.my_workstation_sa.name
@@ -110,6 +117,20 @@ resource "google_project_iam_member" "tenant_cloudaicompanion_user" {
 resource "google_project_iam_member" "tenant_cloudaicompanion_codetools" {
   project = var.project_id
   role    = "roles/cloudaicompanion.codeToolsUser"
+  member  = "user:${var.workstation_user}"
+}
+
+#### Grant Tenant User Gemini Enterprise admin access ####
+resource "google_project_iam_member" "tenant_discoveryengine_admin" {
+  project = var.project_id
+  role    = "roles/discoveryengine.admin"
+  member  = "user:${var.workstation_user}"
+}
+
+#### Grant Tenant User MCP tool access for Agent Platform ####
+resource "google_project_iam_member" "tenant_mcp_tool_user" {
+  project = var.project_id
+  role    = "roles/mcp.toolUser"
   member  = "user:${var.workstation_user}"
 }
 
