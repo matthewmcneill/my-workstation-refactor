@@ -303,6 +303,7 @@ data "terraform_remote_state" "foundation" {
   backend = "gcs"
   config = {
     bucket = "\${var.project_id}-foundation-tfstate"
+    prefix = "user-foundation"
   }
 }
 
