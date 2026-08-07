@@ -3,9 +3,9 @@ provider "google" {
 }
 
 data "google_service_account_access_token" "default" {
-  count                  = var.tf_sa != "" ? 1 : 0
+  count                  = local.tf_sa != "" ? 1 : 0
   provider               = google.impersonation
-  target_service_account = var.tf_sa
+  target_service_account = local.tf_sa
   scopes                 = ["cloud-platform"]
   lifetime               = "3600s"
 }
@@ -13,13 +13,13 @@ data "google_service_account_access_token" "default" {
 provider "google" {
   project         = var.project_id
   region          = var.region
-  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }
 
 provider "google-beta" {
   project         = var.project_id
   region          = var.region
-  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }

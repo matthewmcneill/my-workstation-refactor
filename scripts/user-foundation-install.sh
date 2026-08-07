@@ -46,25 +46,15 @@ source "$(dirname "$0")/lib/tfvars.sh"
 
 cd "$(dirname "$0")/../terraform/user-foundation"
 
-# Auto-detect from admin-bootstrap auto-generated tfvars (produced by terraform apply)
-auto_tfvars="terraform.auto.tfvars"
-if [ -f "$auto_tfvars" ]; then
-    def_project_id=$(tfvars_read "project_id" "$auto_tfvars")
-    def_region=$(tfvars_read "region" "$auto_tfvars")
-    [ -z "$def_region" ] && def_region="europe-west2"
-else
-    # Fallback: Cloud Shell env → GOOGLE_CLOUD_PROJECT → gcloud config
-    def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
-    if [ -z "$def_project_id" ]; then
-        def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
-    fi
-    def_region="europe-west2"
+# Detect defaults from environment
+# (tf_sa, access_policy_name come from Terraform remote state — no file needed)
+def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+if [ -z "$def_project_id" ]; then
+    def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
 fi
+def_region="europe-west2"
 
-if [ -f "terraform.auto.tfvars" ]; then
-    echo "✅ Using auto-generated configuration from admin-bootstrap (terraform.auto.tfvars)"
-fi
-
+# Resolve project_id
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
 elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_project_id" ]; then
@@ -78,6 +68,7 @@ if [ -z "$project_id" ]; then
     exit 1
 fi
 
+# Resolve region
 if [ -n "$OPT_REGION" ]; then
     region="$OPT_REGION"
 elif [ -n "$AUTO_APPROVE" ] && [ -n "$def_region" ]; then
@@ -87,20 +78,12 @@ else
     region=${region:-$def_region}
 fi
 
-if [ -f "$auto_tfvars" ] && [ -z "$OPT_PROJECT" ] && [ -z "$OPT_REGION" ]; then
-    echo "✅ Using auto-tfvars entirely, no terraform.tfvars needed."
-elif [ -n "$OPT_PROJECT" ] || [ -n "$OPT_REGION" ]; then
-    echo "Writing CLI overrides to terraform.tfvars"
-    > terraform.tfvars
-    [ -n "$OPT_PROJECT" ] && echo "project_id = \"${project_id}\"" >> terraform.tfvars
-    [ -n "$OPT_REGION" ] && echo "region = \"${region}\"" >> terraform.tfvars
-elif [ ! -f "$auto_tfvars" ]; then
-    cat <<EOF > terraform.tfvars
+# Write user inputs to terraform.tfvars
+cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
 EOF
-    echo "Saved configuration to terraform.tfvars"
-fi
+echo "Saved configuration to terraform.tfvars"
 
 if [ "$DRY_RUN" = true ]; then
     echo "[DRY-RUN] Would run: gcloud config set project ${project_id}"

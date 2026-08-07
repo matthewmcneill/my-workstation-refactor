@@ -105,17 +105,7 @@ if [ -z "${project_id}" ]; then
 fi
 
 # Region
-def_region=""
-ws_defaults="$(dirname "$0")/../terraform/user-foundation/workstation-defaults.auto.tfvars"
-foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
-if [ -f "$ws_defaults" ]; then
-    def_region=$(tfvars_read "region" "$ws_defaults")
-elif [ -f "$foundation_tfvars" ]; then
-    def_region=$(tfvars_read "region" "$foundation_tfvars")
-fi
-if [ -z "$def_region" ]; then
-    def_region=$(gcloud config get-value compute/region 2>/dev/null | grep -v '(unset)' || echo "")
-fi
+def_region=$(gcloud config get-value compute/region 2>/dev/null | grep -v '(unset)' || echo "")
 def_region="${def_region:-europe-west2}"
 if [ -n "$OPT_REGION" ]; then
     region="$OPT_REGION"

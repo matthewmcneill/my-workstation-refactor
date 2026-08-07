@@ -7,8 +7,8 @@ data "google_project" "current" {
 
 resource "google_access_context_manager_service_perimeter" "vertex_ai" {
   count  = var.enable_vpc_sc ? 1 : 0
-  parent = "accessPolicies/${var.access_policy_name}"
-  name   = "accessPolicies/${var.access_policy_name}/servicePerimeters/${var.perimeter_name}"
+  parent = "accessPolicies/${local.access_policy_name}"
+  name   = "accessPolicies/${local.access_policy_name}/servicePerimeters/${var.perimeter_name}"
   title  = var.perimeter_name
 
   status {

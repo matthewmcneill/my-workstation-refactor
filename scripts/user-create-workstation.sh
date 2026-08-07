@@ -114,24 +114,12 @@ if [[ ! "${workstation_name}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || [ "${#wor
     exit 1
 fi
 
-# Auto-detect project and region from foundation tfvars if available
-ws_defaults="$(dirname "$0")/../terraform/user-foundation/workstation-defaults.auto.tfvars"
-foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
-if [ -f "$ws_defaults" ]; then
-    def_project_id=$(tfvars_read "project_id" "$ws_defaults")
-    def_region=$(tfvars_read "region" "$ws_defaults")
-    [ -z "$def_region" ] && def_region="europe-west2"
-elif [ -f "$foundation_tfvars" ]; then
-    def_project_id=$(tfvars_read "project_id" "$foundation_tfvars")
-    def_region=$(tfvars_read "region" "$foundation_tfvars")
-    [ -z "$def_region" ] && def_region="europe-west2"
-else
-    def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
-    if [ -z "$def_project_id" ]; then
-        def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
-    fi
-    def_region="europe-west2"
+# Auto-detect project and region from environment
+def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
+if [ -z "$def_project_id" ]; then
+    def_project_id=$(gcloud config get-value project 2>/dev/null | grep -v '(unset)' || echo "")
 fi
+def_region="europe-west2"
 
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
@@ -175,13 +163,8 @@ if [ ! -d "$foundation_dir/.terraform" ]; then
     fi
 fi
 
-# Auto-detect cluster and registry names from foundation terraform output
-if [ -z "$OPT_CLUSTER_NAME" ] && [ -f "$ws_defaults" ]; then
-    OPT_CLUSTER_NAME=$(tfvars_read "workstation_cluster_name" "$ws_defaults")
-fi
-if [ -z "$OPT_REGISTRY_NAME" ] && [ -f "$ws_defaults" ]; then
-    OPT_REGISTRY_NAME=$(tfvars_read "artifact_registry_name" "$ws_defaults")
-fi
+# Cluster and registry names are resolved by Terraform via remote state.
+# Script only needs them for display — use convention defaults.
 cluster_name="${OPT_CLUSTER_NAME:-my-workstation-cluster}"
 artifact_registry_name="${OPT_REGISTRY_NAME:-workstation-images}"
 
@@ -312,11 +295,23 @@ ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
 mkdir -p "${ws_dir}"
 cd "${ws_dir}"
 
-if [ -z "${OPT_TF_SA:-}" ] && [ -f "../../user-foundation/workstation-defaults.auto.tfvars" ]; then
-    OPT_TF_SA=$(tfvars_read "tf_sa" "../../user-foundation/workstation-defaults.auto.tfvars")
-fi
+# Infrastructure values (cluster, registry, tf_sa) come from Terraform remote state.
+# No file propagation needed — Terraform reads user-foundation outputs from GCS.
 
 cat <<EOF > main.tf
+data "terraform_remote_state" "foundation" {
+  backend = "gcs"
+  config = {
+    bucket = "\${var.project_id}-foundation-tfstate"
+  }
+}
+
+locals {
+  tf_sa                    = try(data.terraform_remote_state.foundation.outputs.tf_sa, "")
+  workstation_cluster_name = data.terraform_remote_state.foundation.outputs.workstation_cluster_id
+  artifact_registry_name   = data.terraform_remote_state.foundation.outputs.artifact_registry_name
+}
+
 module "workstation" {
   source = "../../workstation"
   project_id                = var.project_id
@@ -329,9 +324,9 @@ module "workstation" {
   idle_timeout              = var.idle_timeout
   running_timeout           = var.running_timeout
   workstation_disk_size     = var.workstation_disk_size
-  workstation_cluster_name  = var.workstation_cluster_name
-  artifact_registry_name    = var.artifact_registry_name
-  tf_sa                     = var.tf_sa
+  workstation_cluster_name  = local.workstation_cluster_name
+  artifact_registry_name    = local.artifact_registry_name
+  tf_sa                     = local.tf_sa
 }
 EOF
 
@@ -346,12 +341,6 @@ variable "machine_type" { type = string }
 variable "idle_timeout" { type = number }
 variable "running_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
-variable "workstation_cluster_name" { type = string }
-variable "artifact_registry_name" { type = string }
-variable "tf_sa" {
-  type    = string
-  default = ""
-}
 EOF
 
 cat <<EOF > provider.tf
@@ -373,9 +362,9 @@ provider "google" {
 }
 
 data "google_service_account_access_token" "default" {
-  count                  = var.tf_sa != "" ? 1 : 0
+  count                  = local.tf_sa != "" ? 1 : 0
   provider               = google.impersonation
-  target_service_account = var.tf_sa
+  target_service_account = local.tf_sa
   scopes                 = ["cloud-platform"]
   lifetime               = "3600s"
 }
@@ -383,14 +372,14 @@ data "google_service_account_access_token" "default" {
 provider "google" {
   project         = var.project_id
   region          = var.region
-  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }
 
 provider "google-beta" {
   project         = var.project_id
   region          = var.region
-  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }
 EOF
@@ -423,9 +412,6 @@ machine_type              = "${machine_type}"
 idle_timeout              = ${idle_timeout}
 running_timeout           = ${running_timeout}
 workstation_disk_size     = ${disk_size}
-workstation_cluster_name  = "${cluster_name}"
-artifact_registry_name    = "${artifact_registry_name}"
-tf_sa                     = "${OPT_TF_SA:-}"
 EOF
 
 echo "Initializing Terraform..."
