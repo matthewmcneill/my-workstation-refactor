@@ -52,6 +52,7 @@ done
 
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
+source "$(dirname "$0")/lib/tfvars.sh"
 
 echo "=== Destroy Cloud Workstation ==="
 
@@ -108,7 +109,7 @@ cd "$ws_dir"
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
 elif [ -f "terraform.tfvars" ]; then
-    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "")
+    project_id=$(tfvars_read "project_id" "terraform.tfvars")
 fi
 
 if [ -z "${project_id:-}" ]; then
