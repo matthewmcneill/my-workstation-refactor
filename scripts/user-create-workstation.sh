@@ -73,6 +73,7 @@ echo "=== Create Cloud Workstation ==="
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
 source "$(dirname "$0")/lib/tfvars.sh"
+source "$(dirname "$0")/lib/resolve-tf-sa.sh"
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
 
 # Ensure Terraform can authenticate to GCP. Prefer ADC; fall back to gcloud access token.
@@ -295,8 +296,18 @@ ws_dir="$(dirname "$0")/../terraform/active-workstations/${workstation_name}"
 mkdir -p "${ws_dir}"
 cd "${ws_dir}"
 
-# Infrastructure values (cluster, registry, tf_sa) come from Terraform remote state.
-# No file propagation needed — Terraform reads user-foundation outputs from GCS.
+# Resolve tf_sa (see scripts/lib/resolve-tf-sa.sh for why this can't be
+# done in Terraform — circular dependency with provider configuration).
+tf_sa="${OPT_TF_SA:-}"
+if [ -z "$tf_sa" ]; then
+    tf_sa=$(resolve_tf_sa "$project_id" 2>/dev/null || echo "")
+fi
+if [ -n "$tf_sa" ]; then
+    echo "✅ Using provisioning SA: ${tf_sa}"
+fi
+
+# Infrastructure values (cluster, registry) come from Terraform remote state.
+# tf_sa comes from the script (see resolve-tf-sa.sh for why).
 
 cat <<EOF > main.tf
 data "terraform_remote_state" "foundation" {
@@ -308,7 +319,6 @@ data "terraform_remote_state" "foundation" {
 }
 
 locals {
-  tf_sa                    = try(data.terraform_remote_state.foundation.outputs.tf_sa, "")
   workstation_cluster_name = data.terraform_remote_state.foundation.outputs.workstation_cluster_id
   artifact_registry_name   = data.terraform_remote_state.foundation.outputs.artifact_registry_name
 }
@@ -327,7 +337,7 @@ module "workstation" {
   workstation_disk_size     = var.workstation_disk_size
   workstation_cluster_name  = local.workstation_cluster_name
   artifact_registry_name    = local.artifact_registry_name
-  tf_sa                     = local.tf_sa
+  tf_sa                     = var.tf_sa
 }
 EOF
 
@@ -342,6 +352,10 @@ variable "machine_type" { type = string }
 variable "idle_timeout" { type = number }
 variable "running_timeout" { type = number }
 variable "workstation_disk_size" { type = number }
+variable "tf_sa" {
+  type    = string
+  default = ""
+}
 EOF
 
 cat <<EOF > provider.tf
@@ -363,9 +377,9 @@ provider "google" {
 }
 
 data "google_service_account_access_token" "default" {
-  count                  = local.tf_sa != "" ? 1 : 0
+  count                  = var.tf_sa != "" ? 1 : 0
   provider               = google.impersonation
-  target_service_account = local.tf_sa
+  target_service_account = var.tf_sa
   scopes                 = ["cloud-platform"]
   lifetime               = "3600s"
 }
@@ -373,14 +387,14 @@ data "google_service_account_access_token" "default" {
 provider "google" {
   project         = var.project_id
   region          = var.region
-  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }
 
 provider "google-beta" {
   project         = var.project_id
   region          = var.region
-  access_token    = local.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
+  access_token    = var.tf_sa != "" ? data.google_service_account_access_token.default[0].access_token : null
   request_timeout = "60s"
 }
 EOF
@@ -413,6 +427,7 @@ machine_type              = "${machine_type}"
 idle_timeout              = ${idle_timeout}
 running_timeout           = ${running_timeout}
 workstation_disk_size     = ${disk_size}
+tf_sa                     = "${tf_sa}"
 EOF
 
 echo "Initializing Terraform..."

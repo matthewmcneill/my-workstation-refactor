@@ -43,6 +43,7 @@ echo "=== User Foundation Installation ==="
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
 source "$(dirname "$0")/lib/tfvars.sh"
+source "$(dirname "$0")/lib/resolve-tf-sa.sh"
 
 cd "$(dirname "$0")/../terraform/user-foundation"
 
@@ -78,11 +79,21 @@ else
     region=${region:-$def_region}
 fi
 
-# Write user inputs to terraform.tfvars
+# Resolve tf_sa (see scripts/lib/resolve-tf-sa.sh for why this can't be
+# done in Terraform — circular dependency with provider configuration).
+tf_sa=$(resolve_tf_sa "$project_id" 2>/dev/null || echo "")
+if [ -n "$tf_sa" ]; then
+    echo "✅ Found provisioning SA: ${tf_sa}"
+fi
+
+# Write user inputs + resolved tf_sa to terraform.tfvars
 cat <<EOF > terraform.tfvars
 project_id = "${project_id}"
 region = "${region}"
 EOF
+if [ -n "$tf_sa" ]; then
+    echo "tf_sa = \"${tf_sa}\"" >> terraform.tfvars
+fi
 echo "Saved configuration to terraform.tfvars"
 
 if [ "$DRY_RUN" = true ]; then
