@@ -40,6 +40,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Check dependencies (terraform auto-install + gcloud check)
 source "${SCRIPT_DIR}/terraform-prereq.sh"
+source "${SCRIPT_DIR}/lib/tfvars.sh"
 
 # Source gcloud fallback cleanup
 source "${SCRIPT_DIR}/gcloud-foundation-cleanup.sh"
@@ -52,7 +53,7 @@ cd "${SCRIPT_DIR}/../terraform/user-foundation"
 if [ -n "$OPT_PROJECT" ]; then
     project_id="$OPT_PROJECT"
 elif [ -f "terraform.tfvars" ]; then
-    project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    project_id=$(tfvars_read "project_id" "terraform.tfvars")
 else
     def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
     if [ -z "$def_project_id" ]; then
@@ -67,8 +68,8 @@ else
 fi
 
 # Resolve region from tfvars or default
-if [ -f "terraform.tfvars" ] && grep -q '^region' terraform.tfvars; then
-    region=$(grep '^region' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+if [ -f "terraform.tfvars" ] && tfvars_has "region" "terraform.tfvars"; then
+    region=$(tfvars_read "region" "terraform.tfvars")
 else
     region="europe-west2"
 fi

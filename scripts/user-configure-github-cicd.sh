@@ -74,6 +74,7 @@ echo "=== Configure GitHub CI/CD ==="
 
 # Dependency check
 command -v gcloud >/dev/null 2>&1 || { echo >&2 "Error: gcloud CLI is required."; exit 1; }
+source "$(dirname "$0")/lib/tfvars.sh"
 
 # Validate identity
 current_user_email=$(gcloud config get-value account 2>/dev/null || echo "")
@@ -107,7 +108,7 @@ fi
 def_region=""
 foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
 if [ -f "$foundation_tfvars" ]; then
-    def_region=$(grep '^region' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+    def_region=$(tfvars_read "region" "$foundation_tfvars")
 fi
 if [ -z "$def_region" ]; then
     def_region=$(gcloud config get-value compute/region 2>/dev/null | grep -v '(unset)' || echo "")

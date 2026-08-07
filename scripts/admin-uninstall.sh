@@ -38,6 +38,7 @@ done
 
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
+source "$(dirname "$0")/lib/tfvars.sh"
 
 echo "=== Admin Bootstrap Uninstallation ==="
 
@@ -58,7 +59,7 @@ if [ ! -d ".terraform" ]; then
     if [ -n "$OPT_PROJECT" ]; then
         project_id="$OPT_PROJECT"
     elif [ -f "terraform.tfvars" ]; then
-        project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+        project_id=$(tfvars_read "project_id" "terraform.tfvars")
     else
         def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
         if [ -z "$def_project_id" ]; then
@@ -97,7 +98,7 @@ else
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
         terraform init -reconfigure -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }
     elif [ -f "terraform.tfvars" ]; then
-        project_id=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+        project_id=$(tfvars_read "project_id" "terraform.tfvars")
         state_bucket="${project_id}-tfstate"
         echo "Initializing Terraform against remote state bucket gs://${state_bucket}..."
         terraform init -reconfigure -backend-config="bucket=${state_bucket}" || { echo >&2 "❌ terraform init failed"; exit 1; }

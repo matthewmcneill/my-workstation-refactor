@@ -72,6 +72,7 @@ echo "=== Create Cloud Workstation ==="
 
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
+source "$(dirname "$0")/lib/tfvars.sh"
 command -v python3 >/dev/null 2>&1 || { echo >&2 "Error: python3 is required for JSON parsing."; exit 1; }
 
 # Ensure Terraform can authenticate to GCP. Prefer ADC; fall back to gcloud access token.
@@ -116,8 +117,9 @@ fi
 # Auto-detect project and region from foundation tfvars if available
 foundation_tfvars="$(dirname "$0")/../terraform/user-foundation/terraform.tfvars"
 if [ -f "$foundation_tfvars" ]; then
-    def_project_id=$(grep '^project_id' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
-    def_region=$(grep '^region' "$foundation_tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
+    def_project_id=$(tfvars_read "project_id" "$foundation_tfvars")
+    def_region=$(tfvars_read "region" "$foundation_tfvars")
+    [ -z "$def_region" ] && def_region="europe-west2"
 else
     def_project_id="${DEVSHELL_PROJECT_ID:-${GOOGLE_CLOUD_PROJECT:-}}"
     if [ -z "$def_project_id" ]; then
@@ -307,9 +309,9 @@ cd "${ws_dir}"
 
 if [ -z "${OPT_TF_SA:-}" ]; then
     if [ -f "../../admin-bootstrap/terraform.tfvars" ]; then
-        OPT_TF_SA=$(grep '^tf_sa' "../../admin-bootstrap/terraform.tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+        OPT_TF_SA=$(tfvars_read "tf_sa" "../../admin-bootstrap/terraform.tfvars")
     elif [ -f "../../user-foundation/terraform.tfvars" ]; then
-        OPT_TF_SA=$(grep '^tf_sa' "../../user-foundation/terraform.tfvars" | cut -d '"' -f 2 | tr -d ' ' || echo "")
+        OPT_TF_SA=$(tfvars_read "tf_sa" "../../user-foundation/terraform.tfvars")
     fi
 fi
 

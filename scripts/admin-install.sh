@@ -54,6 +54,7 @@ echo "=== Admin Bootstrap Installation ==="
 
 # Check dependencies (terraform auto-install + gcloud check)
 source "$(dirname "$0")/terraform-prereq.sh"
+source "$(dirname "$0")/lib/tfvars.sh"
 
 # Detect current user and derive default project name
 current_user=$(gcloud config get-value account 2>/dev/null | cut -d@ -f1)
@@ -148,7 +149,7 @@ EOF
     echo "Saved configuration to terraform.tfvars"
 else
     echo "Using existing terraform.tfvars"
-    existing_project=$(grep '^project_id' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ')
+    existing_project=$(tfvars_read "project_id" "terraform.tfvars")
     target_default="${existing_project:-$default_project}"
     if [ -n "$OPT_PROJECT" ]; then
         project_id="$OPT_PROJECT"
@@ -161,16 +162,17 @@ else
 
     if [ -n "$OPT_REGION" ]; then
         region="$OPT_REGION"
-        if grep -q '^region' terraform.tfvars; then
+        if tfvars_has "region" "terraform.tfvars"; then
             sed -i.bak "s/^region = .*/region = \"${region}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
         else
             echo "region = \"${region}\"" >> terraform.tfvars
         fi
     else
-        region=$(grep '^region' terraform.tfvars | cut -d '"' -f 2 | tr -d ' ' || echo "europe-west2")
+        region=$(tfvars_read "region" "terraform.tfvars")
+        [ -z "$region" ] && region="europe-west2"
     fi
 
-    if ! grep -q '^workstation_user' terraform.tfvars; then
+    if ! tfvars_has "workstation_user" "terraform.tfvars"; then
         if [ -n "$OPT_USER" ]; then
             workstation_user="$OPT_USER"
         else
@@ -189,7 +191,7 @@ else
         echo "Appended workstation_user to terraform.tfvars"
     fi
 
-    if ! grep -q '^enable_vpc_sc' terraform.tfvars; then
+    if ! tfvars_has "enable_vpc_sc" "terraform.tfvars"; then
         if [ -z "$AUTO_APPROVE" ]; then
             read -rp "Enable VPC Service Controls for Vertex AI? [y/N]: " enable_vpc_sc_input
             if [[ "$enable_vpc_sc_input" =~ ^[Yy]$ ]]; then
@@ -233,9 +235,10 @@ else
         fi
         echo "Appended enable_vpc_sc to terraform.tfvars"
     else
-        enable_vpc_sc=$(grep '^enable_vpc_sc' terraform.tfvars | cut -d '=' -f 2 | tr -d ' ' || echo "false")
+        enable_vpc_sc=$(tfvars_read "enable_vpc_sc" "terraform.tfvars")
+        [ -z "$enable_vpc_sc" ] && enable_vpc_sc="false"
         if [ "$enable_vpc_sc" = "true" ]; then
-            existing_org=$(grep '^organization_id' terraform.tfvars | cut -d '"' -f 2 || echo "")
+            existing_org=$(tfvars_read "organization_id" "terraform.tfvars")
             if [ -n "$AUTO_APPROVE" ]; then
                 organization_id="$existing_org"
             else
@@ -250,7 +253,7 @@ else
         fi
     fi
 
-    if grep -q '^project_id' terraform.tfvars; then
+    if tfvars_has "project_id" "terraform.tfvars"; then
         sed -i.bak "s/^project_id = .*/project_id = \"${project_id}\"/" terraform.tfvars && rm -f terraform.tfvars.bak
     else
         echo "project_id = \"${project_id}\"" >> terraform.tfvars
