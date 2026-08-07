@@ -18,16 +18,26 @@ Replace brittle shell-based tfvars propagation (`grep`/`sed`/`cut`/`terraform ou
 
 - **2026-08-06 16:34:** Project created. Decomposition pending user approval.
 - **2026-08-06 16:39:** User approved 2-WO decomposition + test plan. Spawning WO1.
+- **2026-08-06 16:41:** WO1 complete (commit `f4272dd`). Spawning WO2.
+- **2026-08-06 16:42:** WO2 complete (commit `d104cff`). Both WOs done.
+- **2026-08-06 16:51:** User identified remaining cross-dir grep in fallback — removed, WO2 amended (`ec97e5f`).
+- **2026-08-06 17:00:** User approved WO3–WO4 scope (helper utility + workstation propagation + state isolation docs). Spawning WO3.
 
 ---
 
 ## Work Order Ledger
 
 ### Phase A: Terraform-Side Propagation Infrastructure
-- **[ ] [wo1-terraform-propagation](wo1-terraform-propagation/WORKORDER.md):** Add `templatefile()` + `local_file` to admin-bootstrap, generating `terraform/user-foundation/terraform.auto.tfvars` on apply.
+- **[x] [wo1-terraform-propagation](wo1-terraform-propagation/WORKORDER.md):** ✅ Complete — commit `f4272dd`
 
 ### Phase B: Shell Script Simplification
-- **[ ] [wo2-script-simplification](wo2-script-simplification/WORKORDER.md):** Remove all grep/sed/terraform-output parsing from `user-foundation-install.sh`. Script trusts the auto-generated tfvars and only handles user-specific inputs + terraform init/apply.
+- **[x] [wo2-script-simplification](wo2-script-simplification/WORKORDER.md):** ✅ Complete — commit `ec97e5f`
+
+### Phase C: tfvars Helper Utility
+- **[ ] [wo3-tfvars-helper](wo3-tfvars-helper/WORKORDER.md):** Create `scripts/lib/tfvars.sh` helper, refactor all scripts to use `tfvars_read()`, eliminate remaining seds in user-foundation-install.sh.
+
+### Phase D: Workstation Propagation + State Isolation Docs
+- **[ ] [wo4-workstation-propagation](wo4-workstation-propagation/WORKORDER.md):** Add `local_file` in user-foundation for workstation defaults, simplify user-create-workstation.sh and user-configure-github-cicd.sh, document per-workstation state isolation.
 
 ---
 
@@ -37,10 +47,16 @@ Replace brittle shell-based tfvars propagation (`grep`/`sed`/`cut`/`terraform ou
 emea-port/pr5-docs-fixes (PR #19 — base)
        │
        ▼
-wo1-terraform-propagation ─── (Terraform template + local_file in admin-bootstrap)
+wo1-terraform-propagation ✅
        │
        ▼
-wo2-script-simplification ─── (depends on wo1: script can only drop grep logic after auto-tfvars exists)
+wo2-script-simplification ✅
+       │
+       ▼
+wo3-tfvars-helper ─── (helper utility — all scripts refactored)
+       │
+       ▼
+wo4-workstation-propagation ─── (depends on wo3 for tfvars_read + adds local_file to user-foundation)
 ```
 
 **Concurrency analysis:** These MUST be serialized. WO2 removes the shell parsing that WO1's Terraform-native approach replaces. They touch different file types (`.tf` vs `.sh`) but WO2's correctness depends on WO1's template being in place.

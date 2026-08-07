@@ -159,3 +159,16 @@ After completing the checklist:
 3. Verify the script no longer calls `terraform output`.
 4. Verify the script still handles: `--project` flag, `--region` flag, `--auto-approve` flag, `--dry-run` flag, interactive prompts, gcloud API enablement, state bucket creation, terraform init/apply.
 5. **STOP and send a message back to the Principal Architect** reporting success/failure and any issues found. Do not wrap up or distill until the PA explicitly approves.
+
+## Status Update
+
+- **Status**: COMPLETED
+- **Completed At**: 2026-08-06T16:42:55+01:00
+- **Summary**:
+  - Removed obsolete grep logic for `tf_sa`, `enable_vpc_sc`, and `project_number`.
+  - Removed `terraform output` calls for `terraform_sa_email` and `access_policy_name`.
+  - Updated auto-detection to read `project_id` and `region` from `terraform.auto.tfvars`.
+  - Simplified `terraform.tfvars` writing block to only track user inputs (`project_id`, `region`).
+  - Successfully validated shell syntax and verified complete removal of target variables/calls.
+  - Approved by Principal Architect.
+
