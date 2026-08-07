@@ -8,8 +8,8 @@ LABEL com.google.cloud.workstations.idle_timeout="21600"
 LABEL com.google.cloud.workstations.disk_size="100"
 
 RUN echo customising image... && \
-    # install gemini-cli
-    npm install -g @google/gemini-cli firebase-tools && \
+    # install firebase-tools
+    npm install -g firebase-tools && \
     # install agy cli
     curl -fsSL https://antigravity.google/cli/install.sh | bash && \
     mv ~/.local/bin/agy /usr/local/bin/agy && \

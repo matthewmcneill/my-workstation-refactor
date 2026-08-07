@@ -1,4 +1,4 @@
-# Project Status — 2026-07-24
+# Project Status — 2026-08-07
 
 > Last updated after debugging session. Infrastructure to be nuked before
 > week-long break. This document captures everything needed to resume.
@@ -25,14 +25,14 @@
   BEFORE first build
 
 ### Antigravity 2.0 / Gemini Code Assist IAM
-- **APIs enabled**: `cloudaicompanion.googleapis.com`, `aiplatform.googleapis.com`
+- **APIs enabled**: `cloudaicompanion.googleapis.com`, `aiplatform.googleapis.com`, `discoveryengine.googleapis.com`, `storage.googleapis.com`, `iam.googleapis.com`
 - **IAM roles granted** (via Terraform):
   - `roles/cloudaicompanion.user`
   - `roles/cloudaicompanion.codeToolsUser`
-  - `roles/aiplatform.user`
-- **NOT tested yet**: Whether AGY 2.0 actually works after these grants.
-  The "project not supported" error was present before these roles were added.
-  Need to verify on next deployment.
+  - `roles/aiplatform.user` (granted to workstation SA `my-workstation-sa`)
+  - `roles/discoveryengine.admin`
+  - `roles/mcp.toolUser`
+- **Gemini Enterprise licences provisioned** (20 unlimited). APIs and IAM roles added via Terraform. Manual console steps still required: create Gemini Enterprise App, assign licences. See activation checklist below.
 
 ### Antigravity Workstation Image
 - **Desktop**: XFCE4 via KasmVNC on port 80
@@ -106,11 +106,23 @@ ce-workstation-build  6627e6c2-a591-421f-8ac9-53f2c044c177
 **Fix**: Re-run `custom-images/antigravity-workstation/install.sh` from
 Cloud Shell to recreate the trigger.
 
-### 3. Antigravity 2.0 Auth — Untested
+### 3. Gemini Enterprise Activation — Console Steps Required
 
-The `roles/cloudaicompanion.user` and `roles/cloudaicompanion.codeToolsUser`
-IAM roles were added but the "project not supported" error was never
-re-tested. Need to verify on next deployment.
+20 Gemini Enterprise "unlimited" licences have been provisioned against
+project number 323820356246. Terraform now enables all required APIs
+and IAM roles. The following **manual console steps** are still required:
+
+1. Verify licences at: `https://console.cloud.google.com/gemini-enterprise/user-license?project=YOUR_PROJECT_ID`
+   (check under "Global" region)
+2. Create a Gemini Enterprise App:
+   - Go to `https://console.cloud.google.com/gemini-enterprise/`
+   - Click "Create app" → enter app name, org name, location (global)
+3. Configure auto-assignment of licences
+4. Test AG 2.0 auth: launch Antigravity → "Use Google Cloud project instead" → Argolis creds → Project ID + global
+5. Test agy CLI: `gcloud auth login --update-adc && agy`
+
+Note: A "free trial completed" banner may appear — this is from a previous
+trial and does not impact the 20 unlimited licences.
 
 ### 4. Panel Customisations — Untested on New Image
 
@@ -125,6 +137,13 @@ macOS `.DS_Store` files were accidentally committed:
 - `custom-images/antigravity-workstation/.DS_Store`
 
 Should be added to `.gitignore` and removed from tracking.
+
+### 6. Deprecated `gemini-cli` Removed from CE Base Image
+
+The `@google/gemini-cli` npm package (deprecated June 2026, replaced by `agy`)
+has been removed from the `ce-workstation` Dockerfile. The `firebase-tools`
+package remains. This change requires a CE image rebuild to take effect in
+running workstations.
 
 ---
 
