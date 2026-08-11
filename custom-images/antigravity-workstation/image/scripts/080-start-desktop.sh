@@ -81,21 +81,11 @@ touch "${CERT_DIR}/.de-was-selected"
 # ── Fix ownership ──
 chown -R "${WS_USER}:${WS_USER}" "${CERT_DIR}"
 
-# ── Set VNC password ──
-# Fixed well-known password — Cloud Workstations proxy handles real auth via IAM.
-# This is only needed if KasmVNC shows a login prompt.
-VNC_PASS="workstation"
-runuser -u "${WS_USER}" -- bash -c "printf '%s\n%s\n' '${VNC_PASS}' '${VNC_PASS}' | kasmvncpasswd -u ${WS_USER} -w" 2>/dev/null || \
-    echo "[080-start-desktop] WARNING: Could not set VNC password"
-
-echo ""
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║  KasmVNC Desktop Login                                      ║"
-echo "║                                                              ║"
-echo "║  Username: ${WS_USER}                                        ║"
-echo "║  Password: workstation                                       ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
+# ── No VNC password needed ──
+# Cloud Workstations proxy enforces IAM auth (roles/workstations.user) before
+# traffic reaches the container. KasmVNC basic auth is disabled via
+# -disableBasicAuth below — users go straight to the desktop, no login prompt.
+# This also prevents proxy health-check blacklisting (see STATUS.md Issue #1).
 
 # ── Start dbus if needed (required by XFCE) ──
 if [ ! -e /run/dbus/system_bus_socket ]; then
@@ -114,6 +104,7 @@ runuser -u "${WS_USER}" -- bash -c "
         -websocketPort ${WEB_PORT} \
         -sslOnly 0 \
         -interface 0.0.0.0 \
+        -disableBasicAuth \
         -xstartup ${CERT_DIR}/xstartup
 " 2>&1 &
 

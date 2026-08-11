@@ -1,0 +1,7 @@
+[submodule ".agents/skills/principal-architect"]
+	path = .agents/skills/principal-architect
+	url = https://github.com/mm-skills/principal-architect.git
+	branch = pa-debug-handoff
+[submodule ".agents/skills/systematic-debugging"]
+	path = .agents/skills/systematic-debugging
+	url = https://github.com/mm-skills/systematic-debugging.git
