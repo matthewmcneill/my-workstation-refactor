@@ -30,7 +30,9 @@
 # (outside Terraform) and writes it to terraform.tfvars so that var.tf_sa
 # is populated before Terraform runs. The SA email is deterministic
 # (terraform-provisioner-sa@<project>.iam.gserviceaccount.com), so the script
-# verifies the SA exists via gcloud before returning it.
+# verifies the SA exists AND that the caller can impersonate it before
+# returning it. If either check fails, it returns empty — causing the calling
+# script to fall back to user ADC credentials.
 #
 # All tf_sa resolution logic is concentrated in this single file to avoid
 # spreading the workaround across multiple scripts.
@@ -42,18 +44,33 @@ readonly _TF_SA_ACCOUNT_ID="terraform-provisioner-sa"
 # resolve_tf_sa <project_id>
 #
 # Resolves the Terraform provisioning SA email for the given project.
-# Returns the SA email on stdout if it exists, empty string otherwise.
-# Exit code is 0 if SA exists, 1 if not found.
+# Performs a cascading check:
+#   1. Does the SA exist?              → No → return 1 (fall back to user ADC)
+#   2. Can the caller impersonate it?  → No → return 1 (fall back to user ADC)
+#   3. Both pass                       → return SA email on stdout
+#
+# This ensures that all calling scripts gracefully degrade to user credentials
+# when SA impersonation is not available (e.g., missing TokenCreator role,
+# admin-bootstrap not yet run, or running from a machine without impersonation
+# permissions).
 resolve_tf_sa() {
     local project_id="${1:?resolve_tf_sa: project_id required}"
     local sa_email="${_TF_SA_ACCOUNT_ID}@${project_id}.iam.gserviceaccount.com"
 
-    if gcloud iam service-accounts describe "$sa_email" \
+    # Step 1: Check the SA exists
+    if ! gcloud iam service-accounts describe "$sa_email" \
         --project="$project_id" &>/dev/null; then
-        echo "$sa_email"
-        return 0
+        # SA doesn't exist (admin-bootstrap not yet run, or different naming)
+        return 1
     fi
 
-    # SA doesn't exist (admin-bootstrap not yet run, or different naming)
-    return 1
+    # Step 2: Verify the caller can actually impersonate it
+    if ! gcloud auth print-access-token \
+        --impersonate-service-account="$sa_email" &>/dev/null; then
+        echo "[resolve-tf-sa] WARNING: SA exists but impersonation failed — falling back to user credentials" >&2
+        return 1
+    fi
+
+    echo "$sa_email"
+    return 0
 }
