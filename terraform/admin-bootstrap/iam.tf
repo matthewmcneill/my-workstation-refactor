@@ -155,6 +155,7 @@ resource "google_project_iam_member" "tf_sa_roles" {
     "roles/compute.networkAdmin",
     "roles/artifactregistry.admin",
     "roles/iam.serviceAccountAdmin",
+    "roles/iam.serviceAccountUser",
     "roles/resourcemanager.projectIamAdmin",
     "roles/aiplatform.user",
     "roles/secretmanager.admin",
