@@ -34,6 +34,14 @@ sysctl -w net.ipv4.ip_unprivileged_port_start=80
 # The Docker default of 64MB causes SIGKILL on renderer tabs.
 mount -o remount,size=2G /dev/shm 2>/dev/null || echo "[080-start-desktop] WARNING: Could not remount /dev/shm"
 
+# ── Pre-create Antigravity user data directories ──
+# Antigravity (Electron) needs writable ~/.config/Antigravity and
+# ~/.antigravity/extensions at launch. Without these, it throws EACCES
+# because /home/user/.config may not exist or may be root-owned.
+mkdir -p "${HOME_DIR}/.config/Antigravity" "${HOME_DIR}/.antigravity/extensions"
+chown -R "${WS_USER}:${WS_USER}" "${HOME_DIR}/.config" "${HOME_DIR}/.antigravity"
+echo "[080-start-desktop] 📁 Antigravity user data directories ensured"
+
 # ── Generate self-signed SSL cert if missing (KasmVNC requires it even with sslOnly 0) ──
 CERT_DIR="${HOME_DIR}/.vnc"
 mkdir -p "${CERT_DIR}"
@@ -81,11 +89,14 @@ touch "${CERT_DIR}/.de-was-selected"
 # ── Fix ownership ──
 chown -R "${WS_USER}:${WS_USER}" "${CERT_DIR}"
 
-# ── No VNC password needed ──
-# Cloud Workstations proxy enforces IAM auth (roles/workstations.user) before
-# traffic reaches the container. KasmVNC basic auth is disabled via
-# -disableBasicAuth below — users go straight to the desktop, no login prompt.
-# This also prevents proxy health-check blacklisting (see STATUS.md Issue #1).
+# ── Create VNC user (required even with -disableBasicAuth) ──
+# KasmVNC v1.4.0's Perl launcher requires a user record to exist, otherwise
+# it blocks on an interactive "create user" prompt. The password is irrelevant
+# since -disableBasicAuth bypasses the login screen entirely.
+# Cloud Workstations proxy handles real auth via IAM (roles/workstations.user).
+VNC_PASS="workstation"
+runuser -u "${WS_USER}" -- bash -c "printf '%s\n%s\n' '${VNC_PASS}' '${VNC_PASS}' | kasmvncpasswd -u ${WS_USER} -w" 2>/dev/null || \
+    echo "[080-start-desktop] WARNING: Could not set VNC password"
 
 # ── Start dbus if needed (required by XFCE) ──
 if [ ! -e /run/dbus/system_bus_socket ]; then
@@ -94,6 +105,10 @@ if [ ! -e /run/dbus/system_bus_socket ]; then
 fi
 
 # ── Launch KasmVNC as user (sysctl allows binding port 80) ──
+# NOTE: Do NOT pass -sslOnly <value> — it's a boolean flag (no argument).
+# Passing "-sslOnly 0" ENABLES SSL and orphans "0" as a positional arg,
+# causing KasmVNC to bind to port 980 instead of 80.
+# SSL is disabled via kasmvnc.yaml (require_ssl: false) above.
 echo "[080-start-desktop] Launching kasmvncserver as '${WS_USER}' on display :${DISPLAY_NUM}..."
 runuser -u "${WS_USER}" -- bash -c "
     export HOME=${HOME_DIR}
@@ -102,7 +117,6 @@ runuser -u "${WS_USER}" -- bash -c "
         -geometry ${RESOLUTION} \
         -depth 24 \
         -websocketPort ${WEB_PORT} \
-        -sslOnly 0 \
         -interface 0.0.0.0 \
         -disableBasicAuth \
         -xstartup ${CERT_DIR}/xstartup
