@@ -11,7 +11,10 @@ LABEL com.google.cloud.workstations.disk_size="100"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# ── 1. Desktop environment: XFCE4 (lightweight) ──
+# ── 1. Desktop environment: XFCE4 (lightweight) + nginx reverse proxy ──
+# Nginx sits on port 80 (Cloud Workstations facing) and proxies to KasmVNC
+# on its default port 6901. This fixes the console launcher HEAD/404 issue
+# (see docs/STATUS.md Issue #1c).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         xfce4 \
         xfce4-terminal \
@@ -21,6 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xdg-utils \
         libnotify4 \
         at-spi2-core \
+        nginx \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # ── 2. KasmVNC (open-source VNC server with built-in web client) ──
@@ -184,6 +188,11 @@ x-scheme-handler/https=google-chrome.desktop\n\
 x-scheme-handler/about=google-chrome.desktop\n\
 text/html=google-chrome.desktop\n' > /etc/xdg/mimeapps.list
 
-# ── 10. Startup scripts for workstation boot ──
+# ── 10. Nginx config for KasmVNC reverse proxy ──
+COPY nginx/kasmvnc.conf /etc/nginx/sites-available/kasmvnc
+RUN rm -f /etc/nginx/sites-enabled/default \
+    && ln -s /etc/nginx/sites-available/kasmvnc /etc/nginx/sites-enabled/kasmvnc
+
+# ── 11. Startup scripts for workstation boot ──
 COPY scripts/*.sh /etc/workstation-startup.d/
 RUN chmod +x /etc/workstation-startup.d/*.sh
