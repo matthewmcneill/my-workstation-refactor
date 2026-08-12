@@ -1,18 +1,28 @@
 #!/bin/bash
-# 080-start-desktop.sh — Start XFCE4 desktop via KasmVNC, serve on port 80
+# 080-start-desktop.sh — Start XFCE4 desktop via nginx → KasmVNC
 # Runs as a workstation startup script in /etc/workstation-startup.d/
-# This script runs as root; we use sysctl to allow user to bind port 80.
+#
+# Architecture:
+#   nginx (port 80) → KasmVNC (port 6901)
+#
+# Nginx handles:
+#   - HEAD requests (KasmVNC returns 404 on HEAD, breaking console health check)
+#   - WebSocket upgrades for VNC streaming
+#   - CORS header stripping (console cross-origin probes)
+#
+# See docs/STATUS.md Issue #1c for full root cause analysis.
 
 # Don't use set -e — we want to log errors, not die silently
 set +e
 
 DISPLAY_NUM=1
-WEB_PORT=80
+KASM_PORT=6901   # KasmVNC default websocket port for display :1
+NGINX_PORT=80    # Cloud Workstations facing port
 RESOLUTION="1920x1080"
 WS_USER="user"
 HOME_DIR="/home/${WS_USER}"
 
-echo "[080-start-desktop] Starting XFCE4 desktop via KasmVNC on port ${WEB_PORT}..."
+echo "[080-start-desktop] Starting XFCE4 desktop (nginx:${NGINX_PORT} → KasmVNC:${KASM_PORT})..."
 
 # Wait for user account to exist (created by 010_add-user.sh)
 for i in $(seq 1 30); do
@@ -26,8 +36,8 @@ if ! id "${WS_USER}" &>/dev/null; then
     exit 1
 fi
 
-# ── Allow unprivileged user to bind port 80 ──
-sysctl -w net.ipv4.ip_unprivileged_port_start=80
+# NOTE: sysctl for unprivileged port 80 binding removed — nginx (root)
+# handles port 80, KasmVNC binds its default unprivileged port 6901.
 
 # ── Expand /dev/shm from default 64MB to 2GB ──
 # Chrome/Electron use shared memory heavily for renderer processes.
@@ -42,7 +52,7 @@ mkdir -p "${HOME_DIR}/.config/Antigravity" "${HOME_DIR}/.antigravity/extensions"
 chown -R "${WS_USER}:${WS_USER}" "${HOME_DIR}/.config" "${HOME_DIR}/.antigravity"
 echo "[080-start-desktop] 📁 Antigravity user data directories ensured"
 
-# ── Generate self-signed SSL cert if missing (KasmVNC requires it even with sslOnly 0) ──
+# ── Generate self-signed SSL cert if missing (KasmVNC requires it) ──
 CERT_DIR="${HOME_DIR}/.vnc"
 mkdir -p "${CERT_DIR}"
 if [ ! -f "${CERT_DIR}/self.pem" ]; then
@@ -54,7 +64,8 @@ if [ ! -f "${CERT_DIR}/self.pem" ]; then
 fi
 
 # ── KasmVNC YAML config ──
-# Note: user_session.session_type must be shared|exclusive, NOT a DE name
+# KasmVNC listens on its default port (6901 for display :1).
+# Nginx on port 80 reverse-proxies to it.
 cat > "${CERT_DIR}/kasmvnc.yaml" << YAML
 desktop:
   resolution:
@@ -64,7 +75,7 @@ desktop:
 network:
   protocol: http
   interface: 0.0.0.0
-  websocket_port: ${WEB_PORT}
+  websocket_port: ${KASM_PORT}
   ssl:
     require_ssl: false
     pem_certificate: ${CERT_DIR}/self.pem
@@ -104,35 +115,48 @@ if [ ! -e /run/dbus/system_bus_socket ]; then
     dbus-daemon --system --fork 2>/dev/null || true
 fi
 
-# ── Launch KasmVNC as user (sysctl allows binding port 80) ──
+# ── Launch KasmVNC on its default port (6901 for display :1) ──
 # NOTE: Do NOT pass -sslOnly <value> — it's a boolean flag (no argument).
 # Passing "-sslOnly 0" ENABLES SSL and orphans "0" as a positional arg,
-# causing KasmVNC to bind to port 980 instead of 80.
+# causing KasmVNC to bind to port 980 instead of 6901.
 # SSL is disabled via kasmvnc.yaml (require_ssl: false) above.
-echo "[080-start-desktop] Launching kasmvncserver as '${WS_USER}' on display :${DISPLAY_NUM}..."
+echo "[080-start-desktop] Launching kasmvncserver as '${WS_USER}' on port ${KASM_PORT}..."
 runuser -u "${WS_USER}" -- bash -c "
     export HOME=${HOME_DIR}
     export DISPLAY=:${DISPLAY_NUM}
     kasmvncserver :${DISPLAY_NUM} \
         -geometry ${RESOLUTION} \
         -depth 24 \
-        -websocketPort ${WEB_PORT} \
+        -websocketPort ${KASM_PORT} \
         -interface 0.0.0.0 \
         -disableBasicAuth \
+        -BlacklistThreshold 0 \
         -xstartup ${CERT_DIR}/xstartup
 " 2>&1 &
 
-# Give it a moment to start
+# Give KasmVNC a moment to start
 sleep 5
 
-# Verify
-HTTP_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${WEB_PORT} 2>/dev/null || echo "000")
-if [ "${HTTP_CODE}" != "000" ]; then
-    echo "[080-start-desktop] ✅ KasmVNC desktop started on port ${WEB_PORT} (HTTP ${HTTP_CODE})"
+# Verify KasmVNC is up on its internal port
+KASM_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${KASM_PORT} 2>/dev/null || echo "000")
+if [ "${KASM_CODE}" != "000" ]; then
+    echo "[080-start-desktop] ✅ KasmVNC started on port ${KASM_PORT} (HTTP ${KASM_CODE})"
 else
     echo "[080-start-desktop] ⚠️  KasmVNC may not have started. Check ${HOME_DIR}/.vnc/*.log"
     cat "${HOME_DIR}/.vnc/"*.log 2>/dev/null | tail -10
 fi
+
+# ── Start nginx reverse proxy (port 80 → KasmVNC port 6901) ──
+# Nginx handles HEAD requests (KasmVNC returns 404 on HEAD, breaking
+# the Cloud Workstations console launcher health check).
+echo "[080-start-desktop] Starting nginx reverse proxy on port ${NGINX_PORT}..."
+nginx 2>&1 || echo "[080-start-desktop] ⚠️  nginx failed to start"
+
+# Verify the full chain: nginx (80) → KasmVNC (6901)
+sleep 1
+NGINX_CODE=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:${NGINX_PORT} 2>/dev/null || echo "000")
+HEAD_CODE=$(curl -sI -o /dev/null -w '%{http_code}' http://localhost:${NGINX_PORT} 2>/dev/null || echo "000")
+echo "[080-start-desktop] ✅ nginx proxy on port ${NGINX_PORT}: GET=${NGINX_CODE} HEAD=${HEAD_CODE}"
 
 # ── Apply desktop customisations (first boot only) ──
 XFCE_CONFIG="${HOME_DIR}/.config/xfce4"

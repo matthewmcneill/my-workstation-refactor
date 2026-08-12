@@ -48,49 +48,71 @@
 
 ## Known Issues 🐛
 
-### 1. KasmVNC Login — Password Not Working Through Proxy (CRITICAL)
+### 1. Console Launcher "Port 80 Not Responding" — RESOLVED ✅
 
-**Symptom**: User sees KasmVNC login page, enters `user`/`workstation`,
-gets HTTP 401 "wrong password".
+**Symptom**: Cloud Workstations console launcher shows "Port 80 is not
+responding yet. We'll keep trying…" but "Connect anyway" works, and the
+direct URL `https://antigravity-desktop.cluster-…cloudworkstations.dev`
+works immediately.
 
-**Root cause investigation** (partially complete):
+**Root cause chain** (3 linked issues discovered 2026-08-11/12):
 
-| Evidence | Finding |
-|----------|---------|
-| `curl -u user:workstation localhost:80` | ✅ Returns 200 — password IS correct |
-| Browser login via Cloud Workstations proxy | ❌ Returns 401 "wrong password" |
-| VNC log | `"wrong password for user user"` on requests from proxy IP |
-| Proxy behaviour | Appends `?authuser=0`, may re-encode auth headers |
-| Blacklisting | Proxy health checks (no auth) count as failed attempts → after 5 failures, user IP blacklisted |
+#### 1a. `-sslOnly 0` Is a Boolean Flag (Port 980 Instead of 80)
 
-**What we know for certain**:
-- The password works when tested locally (curl from inside container)
-- The proxy forwards the BasicAuth credentials but KasmVNC rejects them
-- The proxy health checks trigger blacklisting (threshold = 5)
-- The first time we set the password, the user reported it worked.
-  Subsequent attempts failed — possibly a timing/blacklisting issue
+KasmVNC v1.4.0's `kasmvncserver` Perl wrapper treats `-sslOnly` as a
+boolean flag that takes NO argument. Passing `-sslOnly 0`:
+- Enables SSL (the flag is present → true)
+- Orphans `0` as a positional argument
+- Causes the Perl wrapper to calculate port 980 (900 + display×80)
+  instead of using `-websocketPort 80`
 
-**Hypotheses to test** (in priority order):
-1. **Blacklisting race**: Proxy health checks arrive before user login,
-   blacklisting the IP. Fix: `-BlacklistThreshold 0` flag
-2. **Auth header encoding**: Proxy re-encodes the BasicAuth header
-   (e.g. URL-encoding special chars). Fix: `-DisableBasicAuth 1` +
-   `-SecurityTypes None` (no login prompt, straight to desktop)
-3. **Timing**: User logged in before blacklist on first attempt, failed on
-   subsequent because blacklist was already active
+**Fix**: Remove `-sslOnly 0` from kasmvncserver flags. SSL is disabled
+via `kasmvnc.yaml` (`require_ssl: false`) instead.
 
-**Attempted fixes** (reverted — need proper testing):
-- `-DisableBasicAuth 1 -SecurityTypes None` — removes login entirely,
-  relies on IAM proxy auth only. Was committed then reverted.
-- `-BlacklistThreshold 0` — prevents health check blacklisting.
-  Was committed then reverted.
+#### 1b. Missing VNC User → Interactive Prompt Hang
 
-**Recommended approach**: Build image with `-BlacklistThreshold 0` first.
-If login still fails after that, add `-DisableBasicAuth 1 -SecurityTypes None`.
+KasmVNC v1.4.0's Perl wrapper requires a VNC user record to exist (via
+`kasmvncpasswd`), even when `-disableBasicAuth` is used. Without it,
+the wrapper blocks on an interactive "Create user?" prompt, preventing
+startup entirely.
+
+**Fix**: Pre-create VNC user via `kasmvncpasswd` before launch. The
+password is irrelevant since `-disableBasicAuth` bypasses the login.
+
+#### 1c. HEAD Returns 404 → Console Health Check Fails (THE KEY ISSUE)
+
+The Cloud Workstations console launcher probes port 80 with a HEAD
+request to determine readiness. KasmVNC's built-in C++ web server does
+NOT implement HEAD method handlers — it returns 404 on `HEAD /` while
+`GET /` returns 200. The console interprets 404 as "port not responding."
+
+**Why it worked before**: When BasicAuth was enabled (no
+`-disableBasicAuth`), KasmVNC's auth layer intercepted ALL requests
+(including HEAD) and returned `401 Unauthorized`. The console treated
+401 as "server is alive" → readiness passed. Disabling BasicAuth
+(commit d9c49af) removed this auth layer, exposing the HEAD/404 bug.
+
+| Request | BasicAuth ON (old) | BasicAuth OFF (current) |
+|---------|--------------------|------------------------|
+| GET /   | 401                | 200                    |
+| HEAD /  | **401** ✅ (alive)  | **404** ❌ (not found)  |
+
+**Fix**: Nginx reverse proxy on port 80, KasmVNC on port 8080. Nginx
+handles HEAD→GET conversion, WebSocket upgrades, and health checks.
+This is the standard KasmVNC deployment pattern per their docs.
 
 **Files involved**:
 - `custom-images/antigravity-workstation/image/scripts/080-start-desktop.sh`
-  (lines 106-120 — kasmvncserver launch flags)
+- `custom-images/antigravity-workstation/image/Dockerfile` (add nginx)
+- `custom-images/antigravity-workstation/image/nginx/kasmvnc.conf` (new)
+
+#### 1d. `.config/Antigravity` Owned by Root → EACCES
+
+The Antigravity Electron app needs writable `~/.config/Antigravity` and
+`~/.antigravity/extensions`. The startup script created `.config` as
+root before switching to the user, causing permission denied errors.
+
+**Fix**: `mkdir -p` + `chown` in startup script (committed in 720fb7a).
 
 ### 2. Antigravity Workstation CI/CD Trigger Missing
 
