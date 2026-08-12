@@ -136,17 +136,18 @@ COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
 # ── 6. Antigravity 2.0 desktop app (Electron) ──
-# Installed from official GCS tarball. The apt repo (antigravity-auto-updater-dev)
-# is stale at 1.x — the 2.x releases are distributed via GCS tarball only.
-# Update the version+build below to upgrade. Check https://antigravity.google/changelog
-ARG ANTIGRAVITY_VERSION=2.7.1
-ARG ANTIGRAVITY_BUILD=5840911524036608
-RUN curl -fsSL -o /tmp/antigravity.tar.gz \
-        "https://storage.googleapis.com/antigravity-public/antigravity-hub/${ANTIGRAVITY_VERSION}-${ANTIGRAVITY_BUILD}/linux-x64/Antigravity.tar.gz" \
+# Dynamically resolves the latest version from antigravity.google/download at
+# build time. The apt repo (antigravity-auto-updater-dev) is stale at 1.x.
+# Resolution logic ported from opensnap/antigravity-linux.
+COPY scripts/resolve-antigravity-url.py /tmp/resolve-antigravity-url.py
+RUN ANTIGRAVITY_URL=$(python3 /tmp/resolve-antigravity-url.py | awk '{print $2}') \
+    && ANTIGRAVITY_VER=$(python3 /tmp/resolve-antigravity-url.py | awk '{print $1}') \
+    && echo "Installing Antigravity ${ANTIGRAVITY_VER} from ${ANTIGRAVITY_URL}" \
+    && curl -fsSL -o /tmp/antigravity.tar.gz "${ANTIGRAVITY_URL}" \
     && tar xzf /tmp/antigravity.tar.gz -C /tmp \
     && mv /tmp/Antigravity-x64 /usr/share/antigravity \
     && chmod +x /usr/share/antigravity/antigravity \
-    && rm /tmp/antigravity.tar.gz \
+    && rm /tmp/antigravity.tar.gz /tmp/resolve-antigravity-url.py \
     # Download icon (tarball doesn't include a standalone icon file)
     && curl -fsSL -o /usr/share/antigravity/antigravity-logo.png \
         "https://antigravity.google/assets/image/antigravity-logo.png" \
