@@ -1,0 +1,3 @@
+[submodule ".agents/skills/argolis-expert"]
+	path = .agents/skills/argolis-expert
+	url = https://github.com/cloud-gtm/argolis-expert.git
