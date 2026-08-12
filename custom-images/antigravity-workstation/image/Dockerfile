@@ -136,15 +136,23 @@ COPY --from=bun-source /usr/local/bin/bun /usr/local/bin/bun
 COPY --from=bun-source /usr/local/bin/bunx /usr/local/bin/bunx
 
 # ── 6. Antigravity 2.0 desktop app (Electron) ──
-# Installed via apt repo from us-central1-apt.pkg.dev
-RUN mkdir -p /etc/apt/keyrings \
-    && curl -fsSL https://us-central1-apt.pkg.dev/doc/repo-signing-key.gpg \
-        | gpg --dearmor --yes -o /etc/apt/keyrings/antigravity-repo-key.gpg \
-    && echo "deb [signed-by=/etc/apt/keyrings/antigravity-repo-key.gpg] https://us-central1-apt.pkg.dev/projects/antigravity-auto-updater-dev/ antigravity-debian main" \
-        | tee /etc/apt/sources.list.d/antigravity.list > /dev/null \
-    && apt-get update \
-    && apt-get install -y antigravity \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+# Installed from official GCS tarball. The apt repo (antigravity-auto-updater-dev)
+# is stale at 1.x — the 2.x releases are distributed via GCS tarball only.
+# Update the version+build below to upgrade. Check https://antigravity.google/changelog
+ARG ANTIGRAVITY_VERSION=2.7.1
+ARG ANTIGRAVITY_BUILD=5840911524036608
+RUN curl -fsSL -o /tmp/antigravity.tar.gz \
+        "https://storage.googleapis.com/antigravity-public/antigravity-hub/${ANTIGRAVITY_VERSION}-${ANTIGRAVITY_BUILD}/linux-x64/Antigravity.tar.gz" \
+    && tar xzf /tmp/antigravity.tar.gz -C /tmp \
+    && mv /tmp/Antigravity-x64 /usr/share/antigravity \
+    && chmod +x /usr/share/antigravity/antigravity \
+    && rm /tmp/antigravity.tar.gz \
+    # Download icon (tarball doesn't include a standalone icon file)
+    && curl -fsSL -o /usr/share/antigravity/antigravity-logo.png \
+        "https://antigravity.google/assets/image/antigravity-logo.png" \
+    # Create .desktop file (tarball doesn't include one)
+    && printf '[Desktop Entry]\nName=Antigravity\nExec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu %%U\nTerminal=false\nType=Application\nIcon=/usr/share/antigravity/antigravity-logo.png\nStartupWMClass=Antigravity\nCategories=Development;\nMimeType=x-scheme-handler/antigravity;\n' \
+        > /usr/share/applications/antigravity.desktop
 
 # ── 7. Desktop GUI applications ──
 RUN apt-get update \
@@ -167,12 +175,10 @@ RUN apt-get update \
 # programmatic launches (xdg-open, Antigravity OAuth flow, etc.)
 RUN sed -i 's|exec -a "$0" "$HERE/chrome" "$@"|exec -a "$0" "$HERE/chrome" --no-sandbox --disable-gpu "$@"|' \
         /opt/google/chrome/google-chrome \
-    # Antigravity .desktop: add --no-sandbox --disable-gpu to Exec lines
-    && sed -i 's|Exec=/usr/share/antigravity/antigravity|Exec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu|g' \
-        /usr/share/applications/antigravity.desktop \
     # Chrome .desktop: add --no-sandbox to Exec lines (--disable-gpu via wrapper)
     && sed -i 's|Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --no-sandbox|g' \
         /usr/share/applications/google-chrome.desktop \
+    # Note: Antigravity .desktop already has --no-sandbox --disable-gpu (created in section 6)
     # Set Chrome as default browser
     && update-alternatives --set x-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true \
     && update-alternatives --set gnome-www-browser /usr/bin/google-chrome-stable 2>/dev/null || true
