@@ -2,6 +2,12 @@
 
 A modular, Argolis-compliant Infrastructure-as-Code (IaC) framework for deploying and managing Google Cloud Workstations. Supports multiple concurrent workstation instances, custom container images with automatic hardware discovery, and least-privilege security boundaries.
 
+<p align="center">
+  <img src="docs/images/antigravity-desktop.png" alt="Antigravity Workstation — full GUI desktop streamed via KasmVNC" width="800">
+  <br>
+  <em>Antigravity Workstation — full XFCE4 desktop with KasmVNC, streamed directly in your browser</em>
+</p>
+
 ---
 
 ## Architecture
@@ -122,10 +128,10 @@ You can create multiple workstations — each is fully independent.
 
 | Image | Description | Port | Machine | Disk |
 |-------|-------------|------|---------|------|
-| **`ce-workstation`** | Base developer image. Pre-installed CLI tools (`gcloud`, `terraform`, `gh`, `helm`, `ffmpeg`, `maven`, etc.), Google Chrome, Zsh with Spaceship prompt and auto-suggestions, VS Code with dark theme and pre-installed extensions. | 80 | e2-standard-4 | 100 GB |
-| **`agy-workstation`** | Layered on `ce-workstation`. Pre-baked Antigravity plugins (batteries-included: MCP servers, code-reviewer agent, fullstack-architect agent, coding rules, skills). Removes Gemini Code Assist extension. Auto-configures `$HOME/.gemini` on first boot. | 80 | e2-standard-4 | 100 GB |
-| **`claude-workstation`** | Layered on `ce-workstation`. Pre-installed Claude Code (`@anthropic-ai/claude-code`). BYOL (Bring Your Own License) — users must supply their own Anthropic credentials. Removes Gemini Code Assist extension. | 80 | e2-standard-4 | 100 GB |
-| **`antigravity-workstation`** | Full GUI desktop (XFCE4 + KasmVNC) with Antigravity 2.0, VS Code, Chrome, and all CE tooling. | 80 | e2-standard-4 | 100 GB |
+| **`ce-workstation`** | **Base developer image (Code-OSS editor).** Pre-installed CLI tools (`gcloud`, `terraform`, `gh`, `helm`, `ffmpeg`, `maven`, etc.), Google Chrome, Zsh with Spaceship prompt and auto-suggestions, VS Code with dark theme and pre-installed extensions. | 80 | e2-standard-4 | 100 GB |
+| **`agy-workstation`** | **Layered on `ce-workstation` — adds AGY plugins to the Code-OSS editor.** Pre-baked Antigravity plugins (batteries-included: MCP servers, code-reviewer agent, fullstack-architect agent, coding rules, skills). Removes Gemini Code Assist extension. Auto-configures `$HOME/.gemini` on first boot. _Use this if you want the familiar Code-OSS editor with Antigravity superpowers._ | 80 | e2-standard-4 | 100 GB |
+| **`claude-workstation`** | **Layered on `ce-workstation` — adds Claude Code to the Code-OSS editor.** Pre-installed Claude Code (`@anthropic-ai/claude-code`). BYOL (Bring Your Own License) — users must supply their own Anthropic credentials. Removes Gemini Code Assist extension. | 80 | e2-standard-4 | 100 GB |
+| **`antigravity-workstation`** | **Standalone full GUI desktop (not layered on `ce-workstation`).** XFCE4 desktop + KasmVNC streaming, with Antigravity 2.0 desktop app, VS Code (Electron), Chrome, and all CE CLI tooling built-in. Streams a complete Linux desktop to your browser on port 80. _Use this if you want a full graphical desktop experience._ | 80 | e2-standard-4 | 100 GB |
 
 Hardware requirements and timeouts are embedded as Docker `LABEL` metadata in each image's Dockerfile. When you create a workstation, the scripts extract these labels automatically — no manual configuration needed.
 
@@ -136,8 +142,9 @@ See [`image-authoring-guide.md`](docs/contributing/image-authoring-guide.md) to 
 Custom images follow a modular, layered build hierarchy:
 
 - **`ce-workstation` is the universal base image**, containing shared developer CLI tools, Zsh configuration, VS Code defaults, and system libraries.
-- **Specialized images layer on top** (`agy-workstation`, `claude-workstation`) using the Docker `ARG BASE_IMAGE` pattern.
-- **Automated rebuilding**: A `ce-workstation` rebuild triggers downstream rebuilds for all dependent layered images.
+- **Specialized editor images layer on top** (`agy-workstation`, `claude-workstation`) using the Docker `ARG BASE_IMAGE` pattern. These extend the Code-OSS editor experience with AI tooling.
+- **`antigravity-workstation` is standalone** — it builds directly from the Google `base:latest` image and includes its own copy of all CLI tooling, plus a full XFCE4 desktop environment with KasmVNC. It does **not** extend `ce-workstation`.
+- **Automated rebuilding**: A `ce-workstation` rebuild triggers downstream rebuilds for `agy-workstation` and `claude-workstation` (but not `antigravity-workstation`, which is independent).
 - **Building layered images**: Pass `--base-image` to specify an explicit base image URL:
   ```bash
   ./custom-images/agy-workstation/install.sh --base-image europe-west2-docker.pkg.dev/<PROJECT_ID>/workstation-images/ce-workstation:latest
