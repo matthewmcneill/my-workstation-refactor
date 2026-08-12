@@ -199,6 +199,17 @@ if [ ! -f "${PANEL_MARKER}" ]; then
     # Launcher 21: File Manager
     cp /usr/share/applications/thunar.desktop "${PANEL_DIR}/launcher-21/" 2>/dev/null || true
 
+    # Fix icon paths: XFCE icon theme resolution is unreliable inside KasmVNC,
+    # so we replace symbolic icon names with absolute paths to the actual PNGs.
+    sed -i 's|^Icon=google-chrome$|Icon=/usr/share/icons/hicolor/128x128/apps/google-chrome.png|' \
+        "${PANEL_DIR}/launcher-17/google-chrome.desktop" 2>/dev/null || true
+    sed -i 's|^Icon=vscode$|Icon=/usr/share/pixmaps/vscode.png|g' \
+        "${PANEL_DIR}/launcher-19/code.desktop" 2>/dev/null || true
+    sed -i 's|^Icon=org.xfce.terminal$|Icon=/usr/share/icons/hicolor/128x128/apps/org.xfce.terminal.png|' \
+        "${PANEL_DIR}/launcher-20/xfce4-terminal.desktop" 2>/dev/null || true
+    sed -i 's|^Icon=org.xfce.thunar$|Icon=/usr/share/icons/hicolor/128x128/apps/org.xfce.thunar.png|' \
+        "${PANEL_DIR}/launcher-21/thunar.desktop" 2>/dev/null || true
+
     # Write panel XML config — top bar + bottom dock
     mkdir -p "$(dirname "${PANEL_XML}")"
     cat > "${PANEL_XML}" <<'PANEL_EOF'

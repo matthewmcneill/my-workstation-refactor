@@ -148,11 +148,11 @@ RUN ANTIGRAVITY_URL=$(python3 /tmp/resolve-antigravity-url.py | awk '{print $2}'
     && mv /tmp/Antigravity-x64 /usr/share/antigravity \
     && chmod +x /usr/share/antigravity/antigravity \
     && rm /tmp/antigravity.tar.gz /tmp/resolve-antigravity-url.py \
-    # Download icon (tarball doesn't include a standalone icon file)
-    && curl -fsSL -o /usr/share/antigravity/antigravity-logo.png \
-        "https://antigravity.google/assets/image/antigravity-logo.png" \
+    # Extract 512x512 icon from app.asar (tarball has no standalone icon file)
+    # Technique ported from opensnap/antigravity-linux
+    && python3 -c "import json,struct;from pathlib import Path;a=Path('/usr/share/antigravity/resources/app.asar');f=a.open('rb');f.read(4);hs=struct.unpack('<I',f.read(4))[0];f.read(4);js=struct.unpack('<I',f.read(4))[0];h=json.loads(f.read(js));i=h['files']['icon.png'];f.seek(8+hs+int(i['offset']));Path('/usr/share/antigravity/icon.png').write_bytes(f.read(int(i['size'])));f.close()" \
     # Create .desktop file (tarball doesn't include one)
-    && printf '[Desktop Entry]\nName=Antigravity\nExec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu %%U\nTerminal=false\nType=Application\nIcon=/usr/share/antigravity/antigravity-logo.png\nStartupWMClass=Antigravity\nCategories=Development;\nMimeType=x-scheme-handler/antigravity;\n' \
+    && printf '[Desktop Entry]\nName=Antigravity\nExec=/usr/share/antigravity/antigravity --no-sandbox --disable-gpu %%U\nTerminal=false\nType=Application\nIcon=/usr/share/antigravity/icon.png\nStartupWMClass=Antigravity\nCategories=Development;\nMimeType=x-scheme-handler/antigravity;\n' \
         > /usr/share/applications/antigravity.desktop
 
 # ── 7. Desktop GUI applications ──
