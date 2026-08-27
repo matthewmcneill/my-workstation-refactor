@@ -26,6 +26,23 @@ class FoundationConfig:
     project_id: str = ""
     region: str = "europe-west2"
     tf_sa: str = ""  # Resolved automatically in preflight, not user input
+    tfstate_project: str = ""
+
+    @property
+    def effective_tfstate_project(self) -> str:
+        """GCP project where state buckets are hosted."""
+        return self.tfstate_project if self.tfstate_project else self.project_id
+
+    @property
+    def effective_tfstate_bucket(self) -> str:
+        """Bucket name for TF state. When split, bucket = tfstate-<resource project ID>."""
+        if self.tfstate_project:
+            return f"tfstate-{self.project_id}"
+        return f"{self.project_id}-foundation-tfstate"
+
+    def state_prefix(self, phase: str = "user-foundation") -> str:
+        """Prefix inside the bucket."""
+        return phase
 
     def to_tfvars_dict(self) -> dict[str, Any]:
         """Convert configuration to dictionary suitable for terraform.tfvars."""
@@ -121,6 +138,12 @@ class FoundationConfigure(Screen):
     def __init__(self, config: FoundationConfig | None = None, id: str | None = None) -> None:
         super().__init__(id=id)
         self.config = config or FoundationConfig()
+        if not self.config.tfstate_project:
+            from installer.core.config import PhaseConfig
+
+            admin_cfg = PhaseConfig().read_admin_config() or {}
+            if "tfstate_project" in admin_cfg:
+                self.config.tfstate_project = str(admin_cfg["tfstate_project"])
 
     def compose(self) -> ComposeResult:
         yield Header()

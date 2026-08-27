@@ -71,6 +71,23 @@ class WorkstationConfig:
     workstation_disk_size: int = 100
     tf_sa: str = ""
     port: int = 80
+    tfstate_project: str = ""
+
+    @property
+    def effective_tfstate_project(self) -> str:
+        """GCP project where state buckets are hosted."""
+        return self.tfstate_project if self.tfstate_project else self.project_id
+
+    @property
+    def effective_tfstate_bucket(self) -> str:
+        """Bucket name for TF state. When split, bucket = tfstate-<resource project ID>."""
+        if self.tfstate_project:
+            return f"tfstate-{self.project_id}"
+        return f"{self.project_id}-ws-{self.workstation_name}-tfstate"
+
+    def state_prefix(self, phase: str | None = None) -> str:
+        """Prefix inside the bucket."""
+        return phase or f"ws-{self.workstation_name}"
 
     def to_tfvars_dict(self) -> dict[str, Any]:
         """Convert configuration to dictionary suitable for terraform.tfvars."""
@@ -215,6 +232,10 @@ class WorkstationCreateImage(Screen):
     async def _discover_and_load_images(self) -> None:
         """Discover custom Artifact Registry images and update selector."""
         cfg = PhaseConfig()
+        admin_cfg = cfg.read_admin_config() or {}
+        if not self.config.tfstate_project and "tfstate_project" in admin_cfg:
+            self.config.tfstate_project = str(admin_cfg["tfstate_project"])
+
         project_id = self.config.project_id or cfg.detect_project() or ""
         region = self.config.region or cfg.detect_region()
 
@@ -443,6 +464,8 @@ class WorkstationConfigure(Screen):
             self.config.region = cfg.detect_region()
 
         admin_cfg = cfg.read_admin_config() or {}
+        if not self.config.tfstate_project and "tfstate_project" in admin_cfg:
+            self.config.tfstate_project = str(admin_cfg["tfstate_project"])
         if not self.config.workstation_user and "workstation_user" in admin_cfg:
             self.config.workstation_user = str(admin_cfg["workstation_user"])
             self.query_one("#input-workstation-user", Input).value = self.config.workstation_user
@@ -686,9 +709,10 @@ class WorkstationReview(Screen):
             # 3. Pre-Terraform actions panel
             with Vertical(classes="review-panel"):
                 yield Label("⚙️ Pre-Terraform Actions (GCP / GCS)", classes="panel-title")
+                foundation_bucket = f"tfstate-{self.config.project_id}" if self.config.tfstate_project else f"{self.config.project_id}-foundation-tfstate"
                 yield Static(
-                    f"• Ensure state GCS bucket: [cyan]gs://{self.config.project_id}-ws-{self.config.workstation_name}-tfstate[/]\n"
-                    f"• Connect remote foundation state: [cyan]gs://{self.config.project_id}-foundation-tfstate[/]\n"
+                    f"• Ensure state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/]\n"
+                    f"• Connect remote foundation state: [cyan]gs://{foundation_bucket}[/]\n"
                     f"• Generate workspace files in [cyan]terraform/active-workstations/{self.config.workstation_name}/[/]",
                     classes="panel-item",
                 )
@@ -713,8 +737,14 @@ class WorkstationReview(Screen):
 
     def _generate_commands(self) -> str:
         """Generate equivalent bash CLI commands for manual provisioning."""
-        state_bucket = f"{self.config.project_id}-ws-{self.config.workstation_name}-tfstate"
+        state_bucket = self.config.effective_tfstate_bucket
+        state_project = self.config.effective_tfstate_project
         ws_dir = f"terraform/active-workstations/{self.config.workstation_name}"
+        init_cmd = (
+            f'terraform init -backend-config="bucket={state_bucket}" -backend-config="prefix={self.config.state_prefix()}"'
+            if self.config.tfstate_project
+            else f'terraform init -backend-config="bucket={state_bucket}"'
+        )
         lines = [
             "# ==========================================================================",
             f"# Workstation Deployment Commands: {self.config.workstation_name}",
@@ -722,14 +752,14 @@ class WorkstationReview(Screen):
             "",
             "# 1. Ensure Workstation Terraform State Bucket",
             f"gcloud storage buckets create gs://{state_bucket} \\",
-            f"  --project={self.config.project_id} \\",
+            f"  --project={state_project} \\",
             f"  --location={self.config.region} \\",
             "  --uniform-bucket-level-access",
             "",
             "# 2. Terraform Initialization & Apply",
             f"mkdir -p {ws_dir}",
             f"cd {ws_dir}",
-            f'terraform init -backend-config="bucket={state_bucket}"',
+            init_cmd,
             "terraform validate",
             "terraform apply -auto-approve",
         ]
@@ -854,7 +884,8 @@ class WorkstationDeploy(Screen):
         cfg = PhaseConfig()
         ws_dir = cfg.repo_root / "terraform" / "active-workstations" / self.config.workstation_name
         tfvars_path = ws_dir / "terraform.tfvars"
-        state_bucket = f"{self.config.project_id}-ws-{self.config.workstation_name}-tfstate"
+        state_bucket = self.config.effective_tfstate_bucket
+        state_project = self.config.effective_tfstate_project
 
         try:
             # ──────────────────────────────────────────────────────────────────
@@ -867,7 +898,12 @@ class WorkstationDeploy(Screen):
 
             # 1. Generate TF HCL Files
             log_widget.write_line(f"Generating Terraform configurations in {ws_dir}...")
-            generate_workstation_tf_files(ws_dir, self.config.project_id, self.config.tf_sa)
+            generate_workstation_tf_files(
+                ws_dir,
+                self.config.project_id,
+                self.config.tf_sa,
+                tfstate_project=self.config.tfstate_project,
+            )
             log_widget.write_line("[green]✓ Generated main.tf, variables.tf, provider.tf, backend.tf[/green]")
 
             # 2. Write terraform.tfvars
@@ -877,7 +913,7 @@ class WorkstationDeploy(Screen):
 
             # 3. Create state GCS bucket
             log_widget.write_line(f"Ensuring state bucket gs://{state_bucket} exists...")
-            created = await create_state_bucket(self.config.project_id, self.config.region, state_bucket)
+            created = await create_state_bucket(state_project, self.config.region, state_bucket)
             if created:
                 log_widget.write_line(f"[green]✓ State bucket gs://{state_bucket} created.[/green]")
             else:
@@ -901,9 +937,11 @@ class WorkstationDeploy(Screen):
 
             # 1. terraform init
             log_widget.write_line("\n[bold cyan]─── Step 1: terraform init ───[/bold cyan]")
+            init_args = ["init", f"-backend-config=bucket={state_bucket}"]
+            if self.config.tfstate_project:
+                init_args.append(f"-backend-config=prefix={self.config.state_prefix()}")
             init_code = await terraform_stream(
-                "init",
-                f"-backend-config=bucket={state_bucket}",
+                *init_args,
                 cwd=ws_dir,
                 on_output=log_widget.write_line,
                 env=env_vars,

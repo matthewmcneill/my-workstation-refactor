@@ -33,6 +33,23 @@ class AdminConfig:
     workstation_user: str = ""
     enable_vpc_sc: bool = False
     organization_id: str = ""
+    tfstate_project: str = ""
+
+    @property
+    def effective_tfstate_project(self) -> str:
+        """GCP project where state buckets are hosted."""
+        return self.tfstate_project if self.tfstate_project else self.project_id
+
+    @property
+    def effective_tfstate_bucket(self) -> str:
+        """Bucket name for TF state. When split, bucket = tfstate-<resource project ID>."""
+        if self.tfstate_project:
+            return f"tfstate-{self.project_id}"
+        return f"{self.project_id}-tfstate"
+
+    def state_prefix(self, phase: str = "admin-bootstrap") -> str:
+        """Prefix inside the bucket."""
+        return phase
 
     def to_tfvars_dict(self) -> dict[str, Any]:
         """Convert configuration to dictionary suitable for terraform.tfvars."""
@@ -42,6 +59,8 @@ class AdminConfig:
             "workstation_user": self.workstation_user,
             "enable_vpc_sc": self.enable_vpc_sc,
         }
+        if self.tfstate_project:
+            data["tfstate_project"] = self.tfstate_project
         if self.enable_vpc_sc and self.organization_id:
             data["organization_id"] = self.organization_id
         return data
@@ -54,6 +73,8 @@ class AdminConfig:
             f'workstation_user = "{self.workstation_user}"',
             f'enable_vpc_sc = {"true" if self.enable_vpc_sc else "false"}',
         ]
+        if self.tfstate_project:
+            lines.append(f'tfstate_project = "{self.tfstate_project}"')
         if self.enable_vpc_sc and self.organization_id:
             lines.append(f'organization_id = "{self.organization_id}"')
         return "\n".join(lines) + "\n"
@@ -159,6 +180,16 @@ class AdminConfigure(Screen):
                 id="input-project-id",
             )
             yield Static("", id="msg-project-id", classes="validation-msg")
+
+            # TF State Project
+            yield Label("TF State Project (optional):", classes="form-label")
+            yield Static("Leave empty to use resource project.", classes="form-help")
+            yield Input(
+                value=self.config.tfstate_project,
+                placeholder="e.g. user-tfstate (optional)",
+                id="input-tfstate-project",
+            )
+            yield Static("", id="msg-tfstate-project", classes="validation-msg")
 
             # Region
             yield Label("GCP Region:", classes="form-label")
@@ -328,6 +359,9 @@ class AdminConfigure(Screen):
             self.query_one("#input-project-id", Input).focus()
             return
 
+        # 1b. TF State Project (optional)
+        tfstate_project = self.query_one("#input-tfstate-project", Input).value.strip()
+
         # 2. Region
         region_val = self.query_one("#select-region", Select).value
         if not region_val or region_val is Select.BLANK:
@@ -367,6 +401,7 @@ class AdminConfigure(Screen):
 
         # Update config model
         self.config.project_id = project_id
+        self.config.tfstate_project = tfstate_project
         self.config.region = str(region_val)
         self.config.workstation_user = user_email
         self.config.enable_vpc_sc = enable_vpc_sc

@@ -208,8 +208,12 @@ class WorkstationDestroy(Screen):
         delete_state = self.query_one("#switch-delete-state", Switch).value
 
         cfg = PhaseConfig()
+        admin_cfg = cfg.read_admin_config() or {}
+        tfstate_project = self.ws_details.get("tfstate_project") or admin_cfg.get("tfstate_project", "")
         ws_dir = cfg.repo_root / "terraform" / "active-workstations" / self.workstation_name
-        state_bucket = f"{self.project_id}-ws-{self.workstation_name}-tfstate"
+        state_bucket = f"tfstate-{self.project_id}" if tfstate_project else f"{self.project_id}-ws-{self.workstation_name}-tfstate"
+        state_prefix = f"ws-{self.workstation_name}"
+        effective_project = tfstate_project or self.project_id
 
         try:
             status_lbl.update(f"Destroying workstation '{self.workstation_name}'...")
@@ -225,9 +229,11 @@ class WorkstationDestroy(Screen):
 
             # Re-init if needed
             log_widget.write_line("Initializing Terraform backend...")
+            init_args = ["init", f"-backend-config=bucket={state_bucket}"]
+            if tfstate_project:
+                init_args.append(f"-backend-config=prefix={state_prefix}")
             init_code = await terraform_stream(
-                "init",
-                f"-backend-config=bucket={state_bucket}",
+                *init_args,
                 cwd=ws_dir,
                 on_output=log_widget.write_line,
                 env=env_vars,
@@ -249,12 +255,20 @@ class WorkstationDestroy(Screen):
 
             # Optional State and directory cleanup
             if delete_state:
-                log_widget.write_line(f"\nDeleting remote state bucket gs://{state_bucket}...")
-                try:
-                    await gcloud("storage", "rm", "-r", f"gs://{state_bucket}", project=self.project_id)
-                    log_widget.write_line(f"[green]✓ State bucket gs://{state_bucket} deleted.[/green]")
-                except Exception as b_err:
-                    log_widget.write_line(f"[yellow]Warning: Could not delete state bucket: {b_err}[/yellow]")
+                if tfstate_project:
+                    log_widget.write_line(f"\nDeleting remote state objects at gs://{state_bucket}/{state_prefix}...")
+                    try:
+                        await gcloud("storage", "rm", "-r", f"gs://{state_bucket}/{state_prefix}", project=effective_project)
+                        log_widget.write_line(f"[green]✓ State objects at gs://{state_bucket}/{state_prefix} deleted.[/green]")
+                    except Exception as b_err:
+                        log_widget.write_line(f"[yellow]Warning: Could not delete state objects: {b_err}[/yellow]")
+                else:
+                    log_widget.write_line(f"\nDeleting remote state bucket gs://{state_bucket}...")
+                    try:
+                        await gcloud("storage", "rm", "-r", f"gs://{state_bucket}", project=self.project_id)
+                        log_widget.write_line(f"[green]✓ State bucket gs://{state_bucket} deleted.[/green]")
+                    except Exception as b_err:
+                        log_widget.write_line(f"[yellow]Warning: Could not delete state bucket: {b_err}[/yellow]")
 
                 log_widget.write_line(f"Deleting local workspace directory {ws_dir}...")
                 try:

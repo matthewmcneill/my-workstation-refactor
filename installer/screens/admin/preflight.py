@@ -207,6 +207,7 @@ class AdminPreflight(Screen):
         workstation_user = admin_tfvars.get("workstation_user", self.detected_email)
         enable_vpc_sc = bool(admin_tfvars.get("enable_vpc_sc", False))
         organization_id = admin_tfvars.get("organization_id", "")
+        tfstate_project = admin_tfvars.get("tfstate_project", "")
 
         config = AdminConfig(
             project_id=str(project_id or ""),
@@ -214,6 +215,7 @@ class AdminPreflight(Screen):
             workstation_user=str(workstation_user or ""),
             enable_vpc_sc=enable_vpc_sc,
             organization_id=str(organization_id or ""),
+            tfstate_project=str(tfstate_project or ""),
         )
 
         self.app.push_screen(AdminConfigure(config))

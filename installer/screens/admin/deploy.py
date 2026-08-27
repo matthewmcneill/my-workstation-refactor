@@ -168,9 +168,10 @@ class AdminDeploy(Screen):
             log_widget.write_line("[green]✓ Core GCP APIs enabled.[/green]")
 
             # 5. Create Terraform GCS state bucket
-            state_bucket = f"{self.config.project_id}-tfstate"
+            state_bucket = self.config.effective_tfstate_bucket
+            state_project = self.config.effective_tfstate_project
             log_widget.write_line(f"Ensuring Terraform state bucket gs://{state_bucket} exists...")
-            created = await create_state_bucket(self.config.project_id, self.config.region, state_bucket)
+            created = await create_state_bucket(state_project, self.config.region, state_bucket)
             if created:
                 log_widget.write_line(f"[green]✓ State bucket gs://{state_bucket} created in {self.config.region}.[/green]")
             else:

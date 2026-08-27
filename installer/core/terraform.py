@@ -90,6 +90,7 @@ def generate_workstation_tf_files(
     ws_dir: Path,
     project_id: str,
     tf_sa: str = "",
+    tfstate_project: str = "",
 ) -> dict[str, str]:
     """Generate main.tf, variables.tf, provider.tf, and backend.tf for a workstation workspace.
 
@@ -99,6 +100,7 @@ def generate_workstation_tf_files(
         ws_dir: Target directory where files will be created.
         project_id: GCP Project ID for remote foundation state bucket.
         tf_sa: Optional Service Account email for Terraform provider impersonation.
+        tfstate_project: Optional dedicated GCP project for Terraform state bucket.
 
     Returns:
         dict[str, str]: Map of filename to generated file content string.
@@ -106,20 +108,27 @@ def generate_workstation_tf_files(
     ws_path = Path(ws_dir)
     ws_path.mkdir(parents=True, exist_ok=True)
 
-    main_tf = """data "terraform_remote_state" "foundation" {
-  backend = "gcs"
-  config = {
-    bucket = "${var.project_id}-foundation-tfstate"
-    prefix = "user-foundation"
-  }
-}
+    if tfstate_project:
+        foundation_bucket = f'"tfstate-{project_id}"'
+        foundation_prefix = '"user-foundation"'
+    else:
+        foundation_bucket = '"${var.project_id}-foundation-tfstate"'
+        foundation_prefix = '"user-foundation"'
 
-locals {
+    main_tf = f"""data "terraform_remote_state" "foundation" {{
+  backend = "gcs"
+  config = {{
+    bucket = {foundation_bucket}
+    prefix = {foundation_prefix}
+  }}
+}}
+
+locals {{
   workstation_cluster_name = data.terraform_remote_state.foundation.outputs.workstation_cluster_id
   artifact_registry_name   = data.terraform_remote_state.foundation.outputs.artifact_registry_name
-}
+}}
 
-module "workstation" {
+module "workstation" {{
   source = "../../workstation"
   project_id                = var.project_id
   region                    = var.region
@@ -134,7 +143,7 @@ module "workstation" {
   workstation_cluster_name  = local.workstation_cluster_name
   artifact_registry_name    = local.artifact_registry_name
   tf_sa                     = var.tf_sa
-}
+}}
 """
 
     variables_tf = """variable "project_id" { type = string }

@@ -64,6 +64,7 @@ class FoundationPreflight(Screen):
         self.detected_email: str = ""
         self.detected_project: str = ""
         self.detected_region: str = "europe-west2"
+        self.detected_tfstate_project: str = ""
         self.resolved_tf_sa: str = ""
 
     def compose(self) -> ComposeResult:
@@ -150,6 +151,8 @@ class FoundationPreflight(Screen):
             detected_proj = str(admin_tfvars["project_id"])
             if admin_tfvars.get("region"):
                 self.detected_region = str(admin_tfvars["region"])
+            if admin_tfvars.get("tfstate_project"):
+                self.detected_tfstate_project = str(admin_tfvars["tfstate_project"])
 
         if not detected_proj:
             detected_proj = cfg.detect_project() or ""
@@ -165,7 +168,7 @@ class FoundationPreflight(Screen):
 
         # 4. Check Admin Bootstrap Complete (State Bucket)
         self.panel.update_check("admin_bootstrap", "running", "Checking Admin Bootstrap state bucket...")
-        admin_bucket = f"{detected_proj}-tfstate" if detected_proj else ""
+        admin_bucket = f"tfstate-{detected_proj}" if self.detected_tfstate_project else (f"{detected_proj}-tfstate" if detected_proj else "")
         if detected_proj and gcloud_bin:
             try:
                 await gcloud("storage", "buckets", "describe", f"gs://{admin_bucket}")
@@ -198,7 +201,7 @@ class FoundationPreflight(Screen):
         # 6. Foundation .terraform/ Status
         self.panel.update_check("foundation_terraform", "running", "Checking user-foundation local state...")
         foundation_tf_dir = cfg.repo_root / "terraform" / "user-foundation" / ".terraform"
-        foundation_state_bucket = f"{detected_proj}-foundation-tfstate" if detected_proj else ""
+        foundation_state_bucket = f"tfstate-{detected_proj}" if self.detected_tfstate_project else (f"{detected_proj}-foundation-tfstate" if detected_proj else "")
 
         if foundation_tf_dir.exists():
             self.panel.update_check("foundation_terraform", "pass", "Initialized (.terraform/ exists)")
@@ -243,6 +246,7 @@ class FoundationPreflight(Screen):
             project_id=self.detected_project,
             region=self.detected_region,
             tf_sa=self.resolved_tf_sa,
+            tfstate_project=self.detected_tfstate_project,
         )
 
         self.app.push_screen(FoundationConfigure(config))

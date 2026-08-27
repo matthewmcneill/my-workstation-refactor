@@ -102,7 +102,7 @@ class AdminReview(Screen):
                     f"• Set active gcloud project to [cyan]{self.config.project_id}[/]\n"
                     "• Enable core GCP APIs:\n"
                     "    [dim]serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, accesscontextmanager[/dim]\n"
-                    f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.project_id}-tfstate[/] ([dim]region: {self.config.region}[/dim])\n"
+                    f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/] ([dim]region: {self.config.region}[/dim])\n"
                     "• Verify Application Default Credentials (ADC) or configure OAuth access token fallback\n"
                     + (
                         f"• Grant org-level [cyan]roles/accesscontextmanager.policyAdmin[/] on [cyan]{self.config.organization_id}[/]\n"
@@ -159,8 +159,8 @@ class AdminReview(Screen):
             f"  --project={self.config.project_id}",
             "",
             "# 2. Terraform State Storage",
-            f"gcloud storage buckets create gs://{self.config.project_id}-tfstate \\",
-            f"  --project={self.config.project_id} \\",
+            f"gcloud storage buckets create gs://{self.config.effective_tfstate_bucket} \\",
+            f"  --project={self.config.effective_tfstate_project} \\",
             f"  --location={self.config.region} \\",
             "  --uniform-bucket-level-access",
         ]
@@ -179,7 +179,7 @@ class AdminReview(Screen):
             "",
             "# 4. Terraform Execution",
             "cd terraform/admin-bootstrap",
-            f'terraform init -backend-config="bucket={self.config.project_id}-tfstate"',
+            f'terraform init -backend-config="bucket={self.config.effective_tfstate_bucket}"',
             "terraform validate",
             "terraform apply -auto-approve",
         ])

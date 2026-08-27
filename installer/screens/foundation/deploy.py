@@ -157,9 +157,10 @@ class FoundationDeploy(Screen):
             log_widget.write_line("[green]✓ User Foundation GCP APIs enabled.[/green]")
 
             # 4. Create Terraform GCS state bucket
-            state_bucket = f"{self.config.project_id}-foundation-tfstate"
+            state_bucket = self.config.effective_tfstate_bucket
+            state_project = self.config.effective_tfstate_project
             log_widget.write_line(f"Ensuring Foundation state bucket gs://{state_bucket} exists...")
-            created = await create_state_bucket(self.config.project_id, self.config.region, state_bucket)
+            created = await create_state_bucket(state_project, self.config.region, state_bucket)
             if created:
                 log_widget.write_line(f"[green]✓ State bucket gs://{state_bucket} created in {self.config.region}.[/green]")
             else:

@@ -212,6 +212,7 @@ class HomeScreen(Screen):
 
         region = admin_cfg.get("region") or cfg.detect_region()
         self.detected_region = region
+        tfstate_project = admin_cfg.get("tfstate_project")
 
         # Update environment labels
         if project:
@@ -231,33 +232,37 @@ class HomeScreen(Screen):
 
         # 2. Live Status Checks concurrently
         await asyncio.gather(
-            self._check_admin_bootstrap(project),
-            self._check_user_foundation(project),
+            self._check_admin_bootstrap(project, tfstate_project),
+            self._check_user_foundation(project, tfstate_project),
             self._check_active_workstations(cfg),
             self._check_cicd_connection(project, region),
             return_exceptions=True,
         )
 
-    async def _check_admin_bootstrap(self, project: str | None) -> None:
+    async def _check_admin_bootstrap(self, project: str | None, tfstate_project: str | None = None) -> None:
         """Check if Admin Bootstrap GCS state bucket exists."""
         if not project:
             self._update_label("#status-admin", "Admin Bootstrap:     [bold red]❌ Not deployed[/bold red]")
             return
 
+        state_bucket = f"tfstate-{project}" if tfstate_project else f"{project}-tfstate"
+        effective_project = tfstate_project or project
         try:
-            await gcloud("storage", "buckets", "describe", f"gs://{project}-tfstate", project=project)
+            await gcloud("storage", "buckets", "describe", f"gs://{state_bucket}", project=effective_project)
             self._update_label("#status-admin", "Admin Bootstrap:     [bold green]✅ Deployed[/bold green]")
         except Exception:
             self._update_label("#status-admin", "Admin Bootstrap:     [bold red]❌ Not deployed[/bold red]")
 
-    async def _check_user_foundation(self, project: str | None) -> None:
+    async def _check_user_foundation(self, project: str | None, tfstate_project: str | None = None) -> None:
         """Check if User Foundation GCS state bucket exists."""
         if not project:
             self._update_label("#status-foundation", "User Foundation:     [bold red]❌ Not deployed[/bold red]")
             return
 
+        state_bucket = f"tfstate-{project}" if tfstate_project else f"{project}-foundation-tfstate"
+        effective_project = tfstate_project or project
         try:
-            await gcloud("storage", "buckets", "describe", f"gs://{project}-foundation-tfstate", project=project)
+            await gcloud("storage", "buckets", "describe", f"gs://{state_bucket}", project=effective_project)
             self._update_label("#status-foundation", "User Foundation:     [bold green]✅ Deployed[/bold green]")
         except Exception:
             self._update_label("#status-foundation", "User Foundation:     [bold red]❌ Not deployed[/bold red]")

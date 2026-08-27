@@ -239,6 +239,9 @@ class WorkstationNuke(Screen):
             log_widget.write_line("[yellow]Note: Admin state bucket will not be deleted since Admin Bootstrap is skipped.[/yellow]")
 
         cfg = PhaseConfig()
+        admin_cfg = cfg.read_admin_config() or {}
+        tfstate_project = admin_cfg.get("tfstate_project", "")
+        effective_project = tfstate_project or self.project_id
         repo_root = cfg.repo_root
 
         try:
@@ -262,12 +265,15 @@ class WorkstationNuke(Screen):
                 for ws in active_ws:
                     ws_name = str(ws.get("workstation_name") or ws["_name"])
                     ws_dir = Path(ws["_dir"])
-                    ws_bucket = f"{self.project_id}-ws-{ws_name}-tfstate"
+                    ws_bucket = f"tfstate-{self.project_id}" if tfstate_project else f"{self.project_id}-ws-{ws_name}-tfstate"
+                    ws_prefix = f"ws-{ws_name}"
 
                     log_widget.write_line(f"\n[bold red]Destroying workstation: {ws_name}...[/bold red]")
+                    init_args = ["init", f"-backend-config=bucket={ws_bucket}"]
+                    if tfstate_project:
+                        init_args.append(f"-backend-config=prefix={ws_prefix}")
                     init_code = await terraform_stream(
-                        "init",
-                        f"-backend-config=bucket={ws_bucket}",
+                        *init_args,
                         cwd=ws_dir,
                         on_output=log_widget.write_line,
                         env=env_vars,
@@ -288,11 +294,18 @@ class WorkstationNuke(Screen):
                         log_widget.write_line(f"[green]✓ Workstation {ws_name} destroyed.[/green]")
 
                     if delete_state:
-                        log_widget.write_line(f"Deleting state bucket gs://{ws_bucket}...")
-                        try:
-                            await gcloud("storage", "rm", "-r", f"gs://{ws_bucket}", project=self.project_id)
-                        except Exception:
-                            pass
+                        if tfstate_project:
+                            log_widget.write_line(f"Deleting state objects at gs://{ws_bucket}/{ws_prefix}...")
+                            try:
+                                await gcloud("storage", "rm", "-r", f"gs://{ws_bucket}/{ws_prefix}", project=effective_project)
+                            except Exception:
+                                pass
+                        else:
+                            log_widget.write_line(f"Deleting state bucket gs://{ws_bucket}...")
+                            try:
+                                await gcloud("storage", "rm", "-r", f"gs://{ws_bucket}", project=self.project_id)
+                            except Exception:
+                                pass
                         shutil.rmtree(ws_dir, ignore_errors=True)
 
             # ──────────────────────────────────────────────────────────────────
@@ -301,12 +314,15 @@ class WorkstationNuke(Screen):
             status_lbl.update("Step 2/3: Destroying User Foundation...")
             log_widget.write_line("\n[bold cyan]=== Step 2: Destroying User Foundation ===[/bold cyan]")
             foundation_dir = repo_root / "terraform" / "user-foundation"
-            foundation_bucket = f"{self.project_id}-foundation-tfstate"
+            foundation_bucket = f"tfstate-{self.project_id}" if tfstate_project else f"{self.project_id}-foundation-tfstate"
+            foundation_prefix = "user-foundation"
 
             if foundation_dir.is_dir():
+                init_args = ["init", f"-backend-config=bucket={foundation_bucket}"]
+                if tfstate_project:
+                    init_args.append(f"-backend-config=prefix={foundation_prefix}")
                 init_code = await terraform_stream(
-                    "init",
-                    f"-backend-config=bucket={foundation_bucket}",
+                    *init_args,
                     cwd=foundation_dir,
                     on_output=log_widget.write_line,
                     env=env_vars,
@@ -327,11 +343,18 @@ class WorkstationNuke(Screen):
                     log_widget.write_line("[green]✓ User Foundation destroyed.[/green]")
 
                 if delete_state:
-                    log_widget.write_line(f"Deleting foundation state bucket gs://{foundation_bucket}...")
-                    try:
-                        await gcloud("storage", "rm", "-r", f"gs://{foundation_bucket}", project=self.project_id)
-                    except Exception:
-                        pass
+                    if tfstate_project:
+                        log_widget.write_line(f"Deleting foundation state objects at gs://{foundation_bucket}/{foundation_prefix}...")
+                        try:
+                            await gcloud("storage", "rm", "-r", f"gs://{foundation_bucket}/{foundation_prefix}", project=effective_project)
+                        except Exception:
+                            pass
+                    else:
+                        log_widget.write_line(f"Deleting foundation state bucket gs://{foundation_bucket}...")
+                        try:
+                            await gcloud("storage", "rm", "-r", f"gs://{foundation_bucket}", project=self.project_id)
+                        except Exception:
+                            pass
             else:
                 log_widget.write_line("User foundation directory not found; skipping.")
 
@@ -345,12 +368,15 @@ class WorkstationNuke(Screen):
                 status_lbl.update("Step 3/3: Destroying Admin Bootstrap...")
                 log_widget.write_line("\n[bold cyan]=== Step 3: Destroying Admin Bootstrap ===[/bold cyan]")
                 admin_dir = repo_root / "terraform" / "admin-bootstrap"
-                admin_bucket = f"{self.project_id}-tfstate"
+                admin_bucket = f"tfstate-{self.project_id}" if tfstate_project else f"{self.project_id}-tfstate"
+                admin_prefix = "admin-bootstrap"
 
                 if admin_dir.is_dir():
+                    init_args = ["init", f"-backend-config=bucket={admin_bucket}"]
+                    if tfstate_project:
+                        init_args.append(f"-backend-config=prefix={admin_prefix}")
                     init_code = await terraform_stream(
-                        "init",
-                        f"-backend-config=bucket={admin_bucket}",
+                        *init_args,
                         cwd=admin_dir,
                         on_output=log_widget.write_line,
                         env=env_vars,
@@ -371,11 +397,18 @@ class WorkstationNuke(Screen):
                         log_widget.write_line("[green]✓ Admin Bootstrap destroyed.[/green]")
 
                     if delete_state:
-                        log_widget.write_line(f"Deleting admin state bucket gs://{admin_bucket}...")
-                        try:
-                            await gcloud("storage", "rm", "-r", f"gs://{admin_bucket}", project=self.project_id)
-                        except Exception:
-                            pass
+                        if tfstate_project:
+                            log_widget.write_line(f"Deleting state bucket gs://{admin_bucket}...")
+                            try:
+                                await gcloud("storage", "rm", "-r", f"gs://{admin_bucket}", project=effective_project)
+                            except Exception:
+                                pass
+                        else:
+                            log_widget.write_line(f"Deleting admin state bucket gs://{admin_bucket}...")
+                            try:
+                                await gcloud("storage", "rm", "-r", f"gs://{admin_bucket}", project=self.project_id)
+                            except Exception:
+                                pass
                 else:
                     log_widget.write_line("Admin bootstrap directory not found; skipping.")
 
