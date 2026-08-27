@@ -38,6 +38,16 @@ This repo implements a **4-phase, decoupled, multi-workstation platform** for Go
 - **Key commits on main:** `e616da4`→`527a77d` (2026-08-06)
 - **Post-project fixes (also on main, 2026-08-06):** VPC-SC org ID normalization, interactive org selector (`4a3a285`→`67ec6ff`)
 
+### 7. gemini-enterprise
+- **Directory:** [pr-gemini-enterprise/PROJECT.md](pr-gemini-enterprise/PROJECT.md)
+- **Status:** ✅ COMPLETE (2026-08-07)
+- **Description:** Enable Gemini Enterprise licensing prerequisites — APIs, IAM roles, deprecated gemini-cli cleanup, STATUS.md documentation.
+- **Base branch:** `tfvars-propagation/wo4-workstation-propagation` (stacks on PR #20)
+- **Branches:**
+  - `gemini-enterprise/wo1-terraform-prereqs` → 3 APIs + 3 IAM bindings (`dd3ef4f`)
+  - `gemini-enterprise/wo2-image-cleanup-docs` → Remove gemini-cli, update STATUS.md (`597af29`)
+- **Key decisions:** serviceUsageAdmin not needed (admin phase handles APIs); aiplatform.user added to workstation SA for headless AG; console-only steps documented not automated.
+
 ### 2. tfvars-propagation
 - **Directory:** [pr-tfvars-propagation/PROJECT.md](pr-tfvars-propagation/PROJECT.md)
 - **Status:** 🟡 IN PROGRESS (2026-08-06)

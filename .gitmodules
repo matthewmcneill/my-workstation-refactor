@@ -8,3 +8,6 @@
 [submodule ".agents/skills/argolis-expert"]
 	path = .agents/skills/argolis-expert
 	url = https://github.com/cloud-gtm/argolis-expert.git
+[submodule ".agents/skills/textual-tui"]
+	path = .agents/skills/textual-tui
+	url = https://github.com/mm-skills/textual-tui.git
