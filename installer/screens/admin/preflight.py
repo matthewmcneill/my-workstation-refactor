@@ -145,18 +145,19 @@ class AdminPreflight(Screen):
 
         # 5. Check Project Exists / Detected
         self.panel.update_check("project", "running", "Detecting target GCP project...")
-        detected_proj = cfg.detect_project()
 
-        # Fallback to existing admin-bootstrap tfvars
-        if not detected_proj:
-            admin_tfvars = cfg.read_admin_config()
-            if admin_tfvars and admin_tfvars.get("project_id"):
-                detected_proj = str(admin_tfvars["project_id"])
+        # Priority: admin tfvars > email-derived > gcloud config
+        detected_proj = None
+        admin_tfvars = cfg.read_admin_config()
+        if admin_tfvars and admin_tfvars.get("project_id"):
+            detected_proj = str(admin_tfvars["project_id"])
 
-        # Fallback to derived username-workstations
         if not detected_proj and email:
             user_prefix = email.split("@")[0].replace(".", "-")
             detected_proj = f"{user_prefix}-workstations"
+
+        if not detected_proj:
+            detected_proj = cfg.detect_project()
 
         self.detected_region = cfg.detect_region()
 
@@ -175,14 +176,14 @@ class AdminPreflight(Screen):
             else:
                 self.panel.update_check("project", "warn", f"Project '{detected_proj}' detected")
         else:
-            self.panel.update_check("project", "warn", "No project detected (can specify in Configure)")
+            self.panel.update_check("project", "warn", "No project detected (select in Configure)")
 
-        # Enable/Disable Continue button based on check results
+        # Enable Continue button unless there are hard failures
         continue_btn = self.query_one("#btn-continue", Button)
-        if self.panel.all_passed():
-            continue_btn.disabled = False
-        else:
+        if self.panel.has_failures():
             continue_btn.disabled = True
+        else:
+            continue_btn.disabled = False
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         """Handle Preflight screen button clicks."""

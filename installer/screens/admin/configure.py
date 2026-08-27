@@ -173,20 +173,32 @@ class AdminConfigure(Screen):
 
             # Project ID
             yield Label("Target GCP Project ID:", classes="form-label")
-            yield Static("The Google Cloud project hosting workstation infrastructure.", classes="form-help")
+            yield Static("Select from available projects or enter manually below.", classes="form-help")
+            yield Select(
+                options=[],
+                prompt="Loading projects...",
+                allow_blank=True,
+                id="select-project-id",
+            )
             yield Input(
                 value=self.config.project_id,
-                placeholder="e.g. user-workstations",
+                placeholder="Or enter project ID manually",
                 id="input-project-id",
             )
             yield Static("", id="msg-project-id", classes="validation-msg")
 
             # TF State Project
             yield Label("TF State Project (optional):", classes="form-label")
-            yield Static("Leave empty to use resource project.", classes="form-help")
+            yield Static("Separate project for Terraform state buckets. Leave empty to use resource project.", classes="form-help")
+            yield Select(
+                options=[],
+                prompt="Loading projects...",
+                allow_blank=True,
+                id="select-tfstate-project",
+            )
             yield Input(
                 value=self.config.tfstate_project,
-                placeholder="e.g. user-tfstate (optional)",
+                placeholder="Or enter tfstate project ID manually (optional)",
                 id="input-tfstate-project",
             )
             yield Static("", id="msg-tfstate-project", classes="validation-msg")
@@ -255,6 +267,57 @@ class AdminConfigure(Screen):
         # If VPC-SC is enabled on mount, trigger org listing
         if self.config.enable_vpc_sc:
             self.run_worker(self._load_organizations(), exclusive=True, name="load_orgs")
+
+        # Load available GCP projects
+        self.run_worker(self._load_projects(), name="load_projects")
+
+    async def _load_projects(self) -> None:
+        """Fetch available GCP projects and populate the Select widgets."""
+        try:
+            projects = await gcloud_json("projects", "list", "--sort-by=projectId")
+            if projects and isinstance(projects, list):
+                options = [(f"{p.get('projectId', '')} ({p.get('name', '')})", p.get("projectId", "")) for p in projects if p.get("projectId")]
+
+                # Populate resource project selector
+                select = self.query_one("#select-project-id", Select)
+                select.set_options(options)
+                if self.config.project_id:
+                    for _, val in options:
+                        if val == self.config.project_id:
+                            select.value = self.config.project_id
+                            break
+                select.prompt = "Select a project..."
+
+                # Populate tfstate project selector
+                tfstate_select = self.query_one("#select-tfstate-project", Select)
+                tfstate_select.set_options(options)
+                if self.config.tfstate_project:
+                    for _, val in options:
+                        if val == self.config.tfstate_project:
+                            tfstate_select.value = self.config.tfstate_project
+                            break
+                tfstate_select.prompt = "Select a project (or leave empty)..."
+            else:
+                for sel_id in ("#select-project-id", "#select-tfstate-project"):
+                    self.query_one(sel_id, Select).prompt = "No projects found — enter manually below"
+        except Exception:
+            for sel_id in ("#select-project-id", "#select-tfstate-project"):
+                self.query_one(sel_id, Select).prompt = "Could not load projects — enter manually below"
+
+    def on_select_changed(self, event: Select.Changed) -> None:
+        """Sync Select dropdown changes to the manual Input field."""
+        if event.select.id == "select-project-id":
+            if event.value and event.value != Select.BLANK:
+                self.query_one("#input-project-id", Input).value = str(event.value)
+                self.query_one("#msg-project-id", Static).update(
+                    f"[green]✓ Selected: {event.value}[/green]"
+                )
+        elif event.select.id == "select-tfstate-project":
+            if event.value and event.value != Select.BLANK:
+                self.query_one("#input-tfstate-project", Input).value = str(event.value)
+                self.query_one("#msg-tfstate-project", Static).update(
+                    f"[green]✓ TF state in: {event.value}[/green]"
+                )
 
     def on_input_changed(self, event: Input.Changed) -> None:
         """Handle real-time input change validations."""
