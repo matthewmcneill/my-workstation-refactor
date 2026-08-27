@@ -55,7 +55,7 @@ class PreflightCheckRow(Widget):
         width: 1fr;
     }
     .check-detail {
-        width: auto;
+        width: 2fr;
         color: $text-muted;
     }
     """
