@@ -1,0 +1,52 @@
+"""Main Textual application shell for My Workstation Installer."""
+
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.widgets import Footer, Header
+
+from installer.screens.home import HomeScreen
+
+
+class WorkstationInstaller(App):
+    """Interactive TUI Installer for Google Cloud Workstations on Argolis."""
+
+    CSS_PATH = "styles/app.tcss"
+    TITLE = "My Workstation Installer"
+    SUB_TITLE = "GCP Cloud Workstations Platform"
+
+    BINDINGS = [
+        Binding("q", "quit", "Quit", show=True),
+        Binding("t", "toggle_dark", "Theme", show=True),
+        Binding("?", "help", "Help", show=True),
+    ]
+
+    SCREENS = {
+        "home": HomeScreen,
+    }
+
+    def on_mount(self) -> None:
+        """Mount initial screen."""
+        self.push_screen("home")
+
+    def action_toggle_dark(self) -> None:
+        """Toggle dark/light theme."""
+        self.theme = "textual-light" if self.theme == "textual-dark" else "textual-dark"
+
+    def action_help(self) -> None:
+        """Show basic help notification."""
+        self.notify(
+            "Use Tab/Shift+Tab to navigate, Enter to select, 't' to toggle theme, 'q' to quit.",
+            title="Help & Shortcuts",
+            severity="information",
+            timeout=6,
+        )
+
+
+def main() -> None:
+    """Run the WorkstationInstaller application."""
+    app = WorkstationInstaller()
+    app.run()
+
+
+if __name__ == "__main__":
+    main()
