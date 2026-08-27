@@ -78,8 +78,8 @@ class HomeScreen(Screen):
                     yield Button(
                         "3. Workstation Lifecycle (Phase 3) — Create & Manage",
                         id="btn-workstation",
+                        variant="primary",
                         classes="menu-button",
-                        disabled=True,
                     )
                     yield Button(
                         "4. CI/CD Pipeline Automation (Phase 4) — Cloud Build Triggers",
@@ -105,5 +105,9 @@ class HomeScreen(Screen):
             from installer.screens.foundation.preflight import FoundationPreflight
 
             self.app.push_screen(FoundationPreflight())
+        elif event.button.id == "btn-workstation":
+            from installer.screens.workstation.dashboard import WorkstationDashboard
+
+            self.app.push_screen(WorkstationDashboard())
         elif event.button.id == "btn-quit":
             self.app.exit()

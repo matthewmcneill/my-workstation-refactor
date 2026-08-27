@@ -17,6 +17,15 @@ from installer.screens.foundation import (
     FoundationReview,
 )
 from installer.screens.home import HomeScreen
+from installer.screens.workstation import (
+    WorkstationConfigure,
+    WorkstationCreateImage,
+    WorkstationDashboard,
+    WorkstationDeploy,
+    WorkstationDestroy,
+    WorkstationNuke,
+    WorkstationReview,
+)
 
 
 class WorkstationInstaller(App):
@@ -42,6 +51,13 @@ class WorkstationInstaller(App):
         "foundation_configure": FoundationConfigure,
         "foundation_review": FoundationReview,
         "foundation_deploy": FoundationDeploy,
+        "workstation_dashboard": WorkstationDashboard,
+        "workstation_create_image": WorkstationCreateImage,
+        "workstation_configure": WorkstationConfigure,
+        "workstation_review": WorkstationReview,
+        "workstation_deploy": WorkstationDeploy,
+        "workstation_destroy": WorkstationDestroy,
+        "workstation_nuke": WorkstationNuke,
     }
 
     def on_mount(self) -> None:
