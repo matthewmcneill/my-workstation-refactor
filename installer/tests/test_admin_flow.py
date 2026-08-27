@@ -12,7 +12,7 @@ from installer.screens.admin import (
     AdminPreflight,
     AdminReview,
 )
-from installer.screens.home import HomeScreen
+from installer.screens.role_selector import RoleSelector
 from installer.widgets.preflight_panel import PreflightPanel
 from installer.widgets.tfvars_preview import TfvarsPreview
 
@@ -213,7 +213,7 @@ async def test_admin_deploy_mock_execution() -> None:
             # Press Done to return home
             done_btn.press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
 
 @pytest.mark.asyncio
@@ -235,10 +235,10 @@ async def test_full_admin_bootstrap_navigation() -> None:
         app = WorkstationInstaller()
         async with app.run_test(size=(120, 60)) as pilot:
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
             # 1. Click Admin Bootstrap on Home screen
-            app.screen.query_one("#btn-admin-bootstrap", Button).press()
+            app.screen.query_one("#btn-admin", Button).press()
             await pilot.pause()
             assert isinstance(app.screen, AdminPreflight)
 
@@ -285,4 +285,4 @@ async def test_full_admin_bootstrap_navigation() -> None:
             # 8. Press Done to return to Home
             done_btn.press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)

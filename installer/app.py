@@ -22,6 +22,7 @@ from installer.screens.foundation import (
     FoundationReview,
 )
 from installer.screens.home import HomeScreen
+from installer.screens.role_selector import RoleSelector
 from installer.screens.workstation import (
     WorkstationConfigure,
     WorkstationCreateImage,
@@ -47,6 +48,7 @@ class WorkstationInstaller(App):
     ]
 
     SCREENS = {
+        "role_selector": RoleSelector,
         "home": HomeScreen,
         "admin_preflight": AdminPreflight,
         "admin_configure": AdminConfigure,
@@ -70,7 +72,7 @@ class WorkstationInstaller(App):
 
     def on_mount(self) -> None:
         """Mount initial screen."""
-        self.push_screen("home")
+        self.push_screen("role_selector")
 
     def action_toggle_dark(self) -> None:
         """Toggle dark/light theme."""

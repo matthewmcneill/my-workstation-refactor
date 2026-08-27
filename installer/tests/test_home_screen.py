@@ -13,12 +13,19 @@ from installer.screens.home import HomeScreen
 from installer.screens.workstation import WorkstationDashboard, WorkstationNuke
 
 
+async def _go_home(app, pilot):
+    """Push the HomeScreen and wait for it to mount."""
+    await app.push_screen("home")
+    await pilot.pause()
+
+
 @pytest.mark.asyncio
 async def test_home_screen_structure_and_buttons() -> None:
     """Verify that HomeScreen renders all expected title, cards, and flow buttons."""
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         assert isinstance(app.screen, HomeScreen)
 
         # Header Title
@@ -52,6 +59,7 @@ async def test_home_screen_initial_checking_labels() -> None:
         app = WorkstationInstaller()
         async with app.run_test() as pilot:
             await pilot.pause()
+            await _go_home(app, pilot)
             assert "Checking..." in str(app.screen.query_one("#env-project", Label).render())
             assert "Checking..." in str(app.screen.query_one("#env-user", Label).render())
             assert "Checking..." in str(app.screen.query_one("#env-region", Label).render())
@@ -82,6 +90,8 @@ async def test_home_screen_status_detection_success() -> None:
     ):
         app = WorkstationInstaller()
         async with app.run_test() as pilot:
+            await pilot.pause()
+            await _go_home(app, pilot)
             # Allow background worker to complete
             await pilot.pause(0.2)
 
@@ -123,6 +133,8 @@ async def test_home_screen_status_detection_fallbacks() -> None:
     ):
         app = WorkstationInstaller()
         async with app.run_test() as pilot:
+            await pilot.pause()
+            await _go_home(app, pilot)
             await pilot.pause(0.2)
 
             env_project = str(app.screen.query_one("#env-project", Label).render())
@@ -150,6 +162,7 @@ async def test_navigation_to_admin_bootstrap() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-admin-bootstrap", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, AdminPreflight)
@@ -161,6 +174,7 @@ async def test_navigation_to_user_foundation() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-user-foundation", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, FoundationPreflight)
@@ -172,6 +186,7 @@ async def test_navigation_to_workstations() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-workstation", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, WorkstationDashboard)
@@ -183,6 +198,7 @@ async def test_navigation_to_cicd() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-cicd", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, CICDPrerequisites)
@@ -194,6 +210,7 @@ async def test_navigation_to_teardown() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-teardown", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, WorkstationNuke)
@@ -205,6 +222,7 @@ async def test_home_screen_quit_button() -> None:
     app = WorkstationInstaller()
     async with app.run_test() as pilot:
         await pilot.pause()
+        await _go_home(app, pilot)
         app.screen.query_one("#btn-quit", Button).press()
         await pilot.pause()
         assert app.is_running is False
@@ -246,6 +264,8 @@ async def test_home_screen_on_resume_refreshes_status() -> None:
     ):
         app = WorkstationInstaller()
         async with app.run_test() as pilot:
+            await pilot.pause()
+            await _go_home(app, pilot)
             await pilot.pause(0.2)
             assert isinstance(app.screen, HomeScreen)
 

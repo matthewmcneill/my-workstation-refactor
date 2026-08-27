@@ -12,7 +12,7 @@ from installer.screens.foundation import (
     FoundationPreflight,
     FoundationReview,
 )
-from installer.screens.home import HomeScreen
+from installer.screens.role_selector import RoleSelector
 from installer.widgets.preflight_panel import PreflightPanel
 from installer.widgets.tfvars_preview import TfvarsPreview
 
@@ -203,7 +203,7 @@ async def test_foundation_deploy_mock_execution() -> None:
             # Press Done to return home
             done_btn.press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
 
 @pytest.mark.asyncio
@@ -226,10 +226,11 @@ async def test_full_foundation_navigation() -> None:
         app = WorkstationInstaller()
         async with app.run_test(size=(120, 60)) as pilot:
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
-            # 1. Click User Foundation on Home screen
-            app.screen.query_one("#btn-user-foundation", Button).press()
+            # 1. Navigate directly to Foundation Preflight (entry point for foundation flow)
+            from installer.screens.foundation import FoundationPreflight as FP
+            await app.push_screen(FP())
             await pilot.pause()
             assert isinstance(app.screen, FoundationPreflight)
 
@@ -275,4 +276,4 @@ async def test_full_foundation_navigation() -> None:
             # 8. Press Done to return to Home
             done_btn.press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)

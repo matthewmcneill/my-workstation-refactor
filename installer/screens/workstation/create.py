@@ -1034,8 +1034,8 @@ class WorkstationDeploy(Screen):
             self._return_to_dashboard()
 
     def _return_to_dashboard(self) -> None:
-        """Pop wizard screens back to the WorkstationDashboard or HomeScreen."""
-        from installer.screens.home import HomeScreen
+        """Pop wizard screens back to the WorkstationDashboard or RoleSelector."""
+        from installer.screens.role_selector import RoleSelector
         from installer.screens.workstation.dashboard import WorkstationDashboard
 
         # Check if WorkstationDashboard is in stack
@@ -1050,7 +1050,7 @@ class WorkstationDeploy(Screen):
                 self.app.pop_screen()
             dashboard_screen.refresh_workstations()
         else:
-            while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, HomeScreen):
+            while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, RoleSelector):
                 self.app.pop_screen()
-            if not isinstance(self.app.screen, HomeScreen):
-                self.app.switch_screen("home")
+            if not isinstance(self.app.screen, RoleSelector):
+                self.app.push_screen("role_selector")

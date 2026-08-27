@@ -72,6 +72,12 @@ async def gcloud(
     stdout = stdout_bytes.decode("utf-8", errors="replace") if stdout_bytes else ""
     stderr = stderr_bytes.decode("utf-8", errors="replace") if stderr_bytes else ""
 
+    from datetime import datetime
+    from installer.core.logging import log
+    
+    now = datetime.now().strftime("%H:%M:%S")
+    log(f"[{now}] CMD: {' '.join(full_cmd)}\nSTDOUT: {stdout}\nSTDERR: {stderr}\n---")
+
     if proc.returncode != 0:
         raise GcloudError(
             command=" ".join(full_cmd),

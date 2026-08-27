@@ -446,10 +446,10 @@ class WorkstationNuke(Screen):
             self.query_one("#btn-cancel", Button).disabled = False
 
     def _return_home(self) -> None:
-        """Return directly to HomeScreen."""
-        from installer.screens.home import HomeScreen
+        """Return directly to RoleSelector."""
+        from installer.screens.role_selector import RoleSelector
 
-        while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, HomeScreen):
+        while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, RoleSelector):
             self.app.pop_screen()
-        if not isinstance(self.app.screen, HomeScreen):
-            self.app.switch_screen("home")
+        if not isinstance(self.app.screen, RoleSelector):
+            self.app.push_screen("role_selector")

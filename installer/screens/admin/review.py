@@ -30,7 +30,8 @@ class AdminReview(Screen):
         margin: 1 2;
         padding: 1 2;
         background: $surface;
-        border: solid $primary;
+        border: solid $error;
+        background: $error 8%;
     }
     #review-scroll {
         height: 1fr;
@@ -68,6 +69,9 @@ class AdminReview(Screen):
         margin-top: 1;
         padding-top: 1;
         border-top: solid $secondary;
+    }
+    #admin-step-progress {
+        color: $error;
     }
     """
 

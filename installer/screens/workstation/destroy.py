@@ -312,7 +312,7 @@ class WorkstationDestroy(Screen):
 
     def _return_to_dashboard(self) -> None:
         """Pop back to WorkstationDashboard and trigger data refresh."""
-        from installer.screens.home import HomeScreen
+        from installer.screens.role_selector import RoleSelector
         from installer.screens.workstation.dashboard import WorkstationDashboard
 
         dashboard_screen = None
@@ -326,7 +326,7 @@ class WorkstationDestroy(Screen):
                 self.app.pop_screen()
             dashboard_screen.refresh_workstations()
         else:
-            while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, HomeScreen):
+            while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, RoleSelector):
                 self.app.pop_screen()
-            if not isinstance(self.app.screen, HomeScreen):
-                self.app.switch_screen("home")
+            if not isinstance(self.app.screen, RoleSelector):
+                self.app.push_screen("role_selector")

@@ -13,7 +13,7 @@ from installer.screens.cicd import (
     CICDStatus,
 )
 from installer.screens.cicd.prerequisites import detect_git_repo_url
-from installer.screens.home import HomeScreen
+from installer.screens.role_selector import RoleSelector
 from installer.widgets.terraform_log import TerraformLog
 
 
@@ -274,7 +274,7 @@ async def test_cicd_status_dashboard() -> None:
             # Click Done to return Home
             app.screen.query_one("#btn-done", Button).press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
 
 @pytest.mark.asyncio
@@ -303,12 +303,11 @@ async def test_full_cicd_flow_navigation() -> None:
         app = WorkstationInstaller()
         async with app.run_test(size=(120, 60)) as pilot:
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
-            # 1. Click CI/CD Pipeline Automation on Home screen
-            btn_cicd = app.screen.query_one("#btn-cicd", Button)
-            assert btn_cicd.disabled is False
-            btn_cicd.press()
+            # 1. Navigate directly to CI/CD Prerequisites (entry point for cicd flow)
+            from installer.screens.cicd import CICDPrerequisites as CICDP
+            await app.push_screen(CICDP())
             await pilot.pause()
 
             # 2. Assert on Prerequisites screen
@@ -357,4 +356,4 @@ async def test_full_cicd_flow_navigation() -> None:
             # 6. Click Done to return Home
             app.screen.query_one("#btn-done", Button).press()
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)

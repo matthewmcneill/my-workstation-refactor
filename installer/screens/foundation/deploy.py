@@ -278,10 +278,10 @@ class FoundationDeploy(Screen):
             self._return_home()
 
     def _return_home(self) -> None:
-        """Pop all wizard screens until returning to the home screen or switch to home."""
-        from installer.screens.home import HomeScreen
+        """Pop all wizard screens back to the root RoleSelector."""
+        from installer.screens.role_selector import RoleSelector
 
-        while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, HomeScreen):
+        while len(self.app.screen_stack) > 1 and not isinstance(self.app.screen, RoleSelector):
             self.app.pop_screen()
-        if not isinstance(self.app.screen, HomeScreen):
-            self.app.switch_screen("home")
+        if not isinstance(self.app.screen, RoleSelector):
+            self.app.push_screen("role_selector")

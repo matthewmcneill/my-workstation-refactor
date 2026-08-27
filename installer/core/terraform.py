@@ -72,17 +72,22 @@ async def terraform_stream(
     )
 
     if proc.stdout is not None:
+        from installer.core.logging import log
         while True:
             line_bytes = await proc.stdout.readline()
             if not line_bytes:
                 break
             line_str = line_bytes.decode("utf-8", errors="replace")
+            log(line_str.rstrip("\n"))
             if inspect.iscoroutinefunction(on_output):
                 await on_output(line_str)
             else:
                 on_output(line_str)  # type: ignore
 
     await proc.wait()
+    if proc.returncode != 0:
+        from installer.core.logging import log
+        log(f"[ERROR] Terraform exited with code {proc.returncode}")
     return proc.returncode or 0
 
 

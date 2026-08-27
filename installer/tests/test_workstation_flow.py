@@ -8,7 +8,7 @@ from textual.widgets import Button, DataTable, Input, Static, Switch
 
 from installer.app import WorkstationInstaller
 from installer.core.docker_labels import ImageDefaults
-from installer.screens.home import HomeScreen
+from installer.screens.role_selector import RoleSelector
 from installer.screens.workstation import (
     WorkstationConfig,
     WorkstationConfigure,
@@ -438,10 +438,10 @@ async def test_full_workstation_lifecycle_navigation() -> None:
         app = WorkstationInstaller()
         async with app.run_test(size=(120, 60)) as pilot:
             await pilot.pause()
-            assert isinstance(app.screen, HomeScreen)
+            assert isinstance(app.screen, RoleSelector)
 
             # 1. Click Workstation Lifecycle on Home Screen
-            app.screen.query_one("#btn-workstation", Button).press()
+            app.screen.query_one("#btn-tenant", Button).press()
             await pilot.pause()
             assert isinstance(app.screen, WorkstationDashboard)
 
