@@ -2,7 +2,7 @@
 
 from rich.syntax import Syntax
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Static
 
@@ -26,11 +26,14 @@ class FoundationReview(Screen):
     #review-container {
         width: 86;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #review-scroll {
+        height: 1fr;
     }
     #review-title {
         text-style: bold;
@@ -87,43 +90,44 @@ class FoundationReview(Screen):
                 id="review-subtitle",
             )
 
-            # 1. tfvars preview
-            yield TfvarsPreview(
-                content=self.config.to_hcl(),
-                file_path="terraform/user-foundation/terraform.tfvars",
-                id="foundation-tfvars-preview",
-            )
-
-            # 2. Pre-Terraform actions panel
-            with Vertical(classes="review-panel"):
-                yield Label("⚙️ Pre-Terraform Actions (GCP / gcloud)", classes="panel-title")
-                auth_desc = (
-                    f"• Impersonate SA: [cyan]{self.config.tf_sa}[/]\n"
-                    if self.config.tf_sa
-                    else "• Authentication: [yellow]Application Default Credentials (ADC) fallback[/yellow]\n"
-                )
-                yield Static(
-                    f"• Target GCP Project: [cyan]{self.config.project_id}[/]\n"
-                    f"• Set active gcloud project to [cyan]{self.config.project_id}[/]\n"
-                    "• Enable required GCP APIs:\n"
-                    "    [dim]iam.googleapis.com, artifactregistry.googleapis.com, workstations.googleapis.com, storage.googleapis.com, compute.googleapis.com[/dim]\n"
-                    f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/] ([dim]region: {self.config.region}[/dim])\n"
-                    + auth_desc,
-                    classes="panel-item",
+            with VerticalScroll(id="review-scroll"):
+                # 1. tfvars preview
+                yield TfvarsPreview(
+                    content=self.config.to_hcl(),
+                    file_path="terraform/user-foundation/terraform.tfvars",
+                    id="foundation-tfvars-preview",
                 )
 
-            # 3. Terraform-managed resources panel
-            with Vertical(classes="review-panel"):
-                yield Label("📦 Terraform-Managed Resources", classes="panel-title")
-                yield Static(
-                    "• VPC Network: [cyan]workstation-vpc[/] (custom subnet mode, auto-create subnets disabled)\n"
-                    "• Subnet: [cyan]workstation-subnet[/] (10.0.0.0/24, Private Google Access enabled)\n"
-                    "• Cloud Router & Cloud NAT: [cyan]workstation-router[/], [cyan]workstation-nat[/] (outbound Internet egress)\n"
-                    "• Artifact Registry Repository: [cyan]workstation-images[/] (Docker format, regional)\n"
-                    "• Workstation Cluster: [cyan]my-workstation-cluster[/] (in workstation-subnet)\n"
-                    "• VPC-SC Service Perimeter (configured if enabled in Admin Bootstrap)",
-                    classes="panel-item",
-                )
+                # 2. Pre-Terraform actions panel
+                with Vertical(classes="review-panel"):
+                    yield Label("⚙️ Pre-Terraform Actions (GCP / gcloud)", classes="panel-title")
+                    auth_desc = (
+                        f"• Impersonate SA: [cyan]{self.config.tf_sa}[/]\n"
+                        if self.config.tf_sa
+                        else "• Authentication: [yellow]Application Default Credentials (ADC) fallback[/yellow]\n"
+                    )
+                    yield Static(
+                        f"• Target GCP Project: [cyan]{self.config.project_id}[/]\n"
+                        f"• Set active gcloud project to [cyan]{self.config.project_id}[/]\n"
+                        "• Enable required GCP APIs:\n"
+                        "    [dim]iam.googleapis.com, artifactregistry.googleapis.com, workstations.googleapis.com, storage.googleapis.com, compute.googleapis.com[/dim]\n"
+                        f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/] ([dim]region: {self.config.region}[/dim])\n"
+                        + auth_desc,
+                        classes="panel-item",
+                    )
+
+                # 3. Terraform-managed resources panel
+                with Vertical(classes="review-panel"):
+                    yield Label("📦 Terraform-Managed Resources", classes="panel-title")
+                    yield Static(
+                        "• VPC Network: [cyan]workstation-vpc[/] (custom subnet mode, auto-create subnets disabled)\n"
+                        "• Subnet: [cyan]workstation-subnet[/] (10.0.0.0/24, Private Google Access enabled)\n"
+                        "• Cloud Router & Cloud NAT: [cyan]workstation-router[/], [cyan]workstation-nat[/] (outbound Internet egress)\n"
+                        "• Artifact Registry Repository: [cyan]workstation-images[/] (Docker format, regional)\n"
+                        "• Workstation Cluster: [cyan]my-workstation-cluster[/] (in workstation-subnet)\n"
+                        "• VPC-SC Service Perimeter (configured if enabled in Admin Bootstrap)",
+                        classes="panel-item",
+                    )
 
             # Button bar
             with Horizontal(classes="button-bar"):

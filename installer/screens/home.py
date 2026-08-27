@@ -30,11 +30,13 @@ class HomeScreen(Screen):
     #home-content {
         width: 90;
         max-width: 96%;
-        height: auto;
-        max-height: 96%;
+        height: 1fr;
         border: double $primary;
         background: $surface;
         padding: 1 2;
+    }
+    #home-scroll {
+        height: 1fr;
     }
     #home-title {
         width: 100%;
@@ -101,7 +103,7 @@ class HomeScreen(Screen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Container(id="home-container"):
-            with VerticalScroll(id="home-content"):
+            with Vertical(id="home-content"):
                 yield Label(
                     "╔══════════════════════════════════════════════════════════════╗\n"
                     "║                 My Workstation Installer                     ║\n"
@@ -109,21 +111,22 @@ class HomeScreen(Screen):
                     id="home-title",
                 )
 
-                with Horizontal(classes="home-info-row"):
-                    # Environment Section
-                    with Vertical(classes="home-card", id="env-card"):
-                        yield Label("🌐 Environment", classes="home-card-header")
-                        yield Label("Project: ⏳ Checking...", id="env-project", classes="home-info-label")
-                        yield Label("User:    ⏳ Checking...", id="env-user", classes="home-info-label")
-                        yield Label("Region:  ⏳ Checking...", id="env-region", classes="home-info-label")
+                with VerticalScroll(id="home-scroll"):
+                    with Horizontal(classes="home-info-row"):
+                        # Environment Section
+                        with Vertical(classes="home-card", id="env-card"):
+                            yield Label("🌐 Environment", classes="home-card-header")
+                            yield Label("Project: ⏳ Checking...", id="env-project", classes="home-info-label")
+                            yield Label("User:    ⏳ Checking...", id="env-user", classes="home-info-label")
+                            yield Label("Region:  ⏳ Checking...", id="env-region", classes="home-info-label")
 
-                    # Status Section
-                    with Vertical(classes="home-card", id="status-card"):
-                        yield Label("📊 Phase Status", classes="home-card-header")
-                        yield Label("Admin Bootstrap:     ⏳ Checking...", id="status-admin", classes="home-info-label")
-                        yield Label("User Foundation:     ⏳ Checking...", id="status-foundation", classes="home-info-label")
-                        yield Label("Active Workstations: ⏳ Checking...", id="status-workstations", classes="home-info-label")
-                        yield Label("CI/CD Connection:    ⏳ Checking...", id="status-cicd", classes="home-info-label")
+                        # Status Section
+                        with Vertical(classes="home-card", id="status-card"):
+                            yield Label("📊 Phase Status", classes="home-card-header")
+                            yield Label("Admin Bootstrap:     ⏳ Checking...", id="status-admin", classes="home-info-label")
+                            yield Label("User Foundation:     ⏳ Checking...", id="status-foundation", classes="home-info-label")
+                            yield Label("Active Workstations: ⏳ Checking...", id="status-workstations", classes="home-info-label")
+                            yield Label("CI/CD Connection:    ⏳ Checking...", id="status-cicd", classes="home-info-label")
 
                 with Vertical(classes="home-nav-section"):
                     yield Label("🚀 Platform Flows", classes="home-nav-title")

@@ -3,7 +3,7 @@
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label, Static
 
@@ -21,11 +21,14 @@ class WorkstationDashboard(Screen):
     #dashboard-container {
         width: 96;
         max-width: 98%;
-        height: auto;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #dashboard-scroll {
+        height: 1fr;
     }
     #dashboard-title {
         text-style: bold;
@@ -91,18 +94,19 @@ class WorkstationDashboard(Screen):
                 id="dashboard-subtitle",
             )
 
-            # Active Workstations Table Container
-            with Vertical(id="table-container"):
-                yield DataTable(id="workstation-table", cursor_type="row")
+            with VerticalScroll(id="dashboard-scroll"):
+                # Active Workstations Table Container
+                with Vertical(id="table-container"):
+                    yield DataTable(id="workstation-table", cursor_type="row")
 
-            # Empty State (shown when no active workstations exist)
-            with Vertical(id="empty-state-container", classes="hidden"):
-                yield Label("No workstations found.", classes="empty-msg")
-                yield Static(
-                    "You have no active Cloud Workstations deployed in [dim]terraform/active-workstations/[/dim].\n"
-                    "Click [bold cyan]+ Create[/bold cyan] below to launch your first workstation!",
-                    classes="empty-msg",
-                )
+                # Empty State (shown when no active workstations exist)
+                with Vertical(id="empty-state-container", classes="hidden"):
+                    yield Label("No workstations found.", classes="empty-msg")
+                    yield Static(
+                        "You have no active Cloud Workstations deployed in [dim]terraform/active-workstations/[/dim].\n"
+                        "Click [bold cyan]+ Create[/bold cyan] below to launch your first workstation!",
+                        classes="empty-msg",
+                    )
 
             # Button Bar
             with Horizontal(classes="button-bar"):

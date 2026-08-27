@@ -3,7 +3,7 @@
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Label, Static
 
@@ -25,11 +25,14 @@ class CICDImageTriggers(Screen):
     #triggers-container {
         width: 96;
         max-width: 98%;
-        height: auto;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #triggers-scroll {
+        height: 1fr;
     }
     #triggers-title {
         text-style: bold;
@@ -135,38 +138,39 @@ class CICDImageTriggers(Screen):
                 id="triggers-header-info",
             )
 
-            # Data Table showing images and trigger/scheduler state
-            with Vertical(id="table-container"):
-                yield DataTable(id="table-image-triggers", cursor_type="row")
+            with VerticalScroll(id="triggers-scroll"):
+                # Data Table showing images and trigger/scheduler state
+                with Vertical(id="table-container"):
+                    yield DataTable(id="table-image-triggers", cursor_type="row")
 
-            # Selected Image Setup Box
-            with Vertical(id="action-box"):
-                yield Label("Selected Image: None", id="lbl-selected-img", classes="section-heading")
-                with Horizontal(classes="form-row"):
-                    with Vertical(classes="form-col-left"):
-                        yield Label("GitHub Repository URL:")
-                        yield Input(
-                            value=self.detected_repo,
-                            placeholder="https://github.com/organization/repo",
-                            id="input-repo-url",
-                        )
-                    with Vertical(classes="form-col-right"):
-                        yield Label("Git Branch:")
-                        yield Input(
-                            value="main",
-                            placeholder="main",
-                            id="input-branch",
-                        )
+                # Selected Image Setup Box
+                with Vertical(id="action-box"):
+                    yield Label("Selected Image: None", id="lbl-selected-img", classes="section-heading")
+                    with Horizontal(classes="form-row"):
+                        with Vertical(classes="form-col-left"):
+                            yield Label("GitHub Repository URL:")
+                            yield Input(
+                                value=self.detected_repo,
+                                placeholder="https://github.com/organization/repo",
+                                id="input-repo-url",
+                            )
+                        with Vertical(classes="form-col-right"):
+                            yield Label("Git Branch:")
+                            yield Input(
+                                value="main",
+                                placeholder="main",
+                                id="input-branch",
+                            )
 
-                with Horizontal(classes="trigger-actions-row"):
-                    yield Button("Setup Trigger", id="btn-setup-trigger", variant="primary", disabled=True)
-                    yield Button("Setup All Missing", id="btn-setup-all", variant="default")
-                    yield Button("Manual Build", id="btn-manual-build", variant="default", disabled=True)
-                    yield Button("Refresh", id="btn-refresh-triggers", variant="default")
+                    with Horizontal(classes="trigger-actions-row"):
+                        yield Button("Setup Trigger", id="btn-setup-trigger", variant="primary", disabled=True)
+                        yield Button("Setup All Missing", id="btn-setup-all", variant="default")
+                        yield Button("Manual Build", id="btn-manual-build", variant="default", disabled=True)
+                        yield Button("Refresh", id="btn-refresh-triggers", variant="default")
 
-            # Streaming log output widget
-            with Vertical(id="triggers-log-container"):
-                yield TerraformLog(id="triggers-log")
+                # Streaming log output widget
+                with Vertical(id="triggers-log-container"):
+                    yield TerraformLog(id="triggers-log")
 
             # Navigation Button Bar
             with Horizontal(classes="button-bar"):

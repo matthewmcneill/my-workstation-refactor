@@ -25,15 +25,17 @@ class WorkstationNuke(Screen):
         align: center top;
         background: $background;
     }
-    #nuke-scroll {
+    #nuke-container {
         width: 92;
         max-width: 98%;
-        height: auto;
-        max-height: 95%;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: double $error;
+    }
+    #nuke-scroll {
+        height: 1fr;
     }
     #nuke-title {
         text-style: bold;
@@ -120,48 +122,49 @@ class WorkstationNuke(Screen):
 
     def compose(self) -> ComposeResult:
         yield Header()
-        with VerticalScroll(id="nuke-scroll"):
+        with Vertical(id="nuke-container"):
             yield Label("☢️ COMPLETE TEARDOWN (NUKE ALL)", id="nuke-title")
             yield Static("Reverse-dependency teardown across all platform resources.", id="nuke-status")
 
-            # Danger Panel
-            with Vertical(classes="danger-panel"):
-                yield Label("⚠️ DANGER: Irreversible Teardown Sequence", classes="danger-title")
-                yield Static(
-                    "This operation will destroy all provisioned infrastructure in strict reverse order:\n"
-                    "  [bold]1. Active Workstations[/] (all workstation instances and host configs)\n"
-                    "  [bold]2. User Foundation[/]    (VPC, Subnet, Cloud NAT, Cluster, Registry)\n"
-                    "  [bold]3. Admin Bootstrap[/]    (IAM bindings, Service Accounts, Secrets)",
-                    classes="danger-details",
-                )
-                yield Static("", id="active-ws-count-label", classes="danger-details")
+            with VerticalScroll(id="nuke-scroll"):
+                # Danger Panel
+                with Vertical(classes="danger-panel"):
+                    yield Label("⚠️ DANGER: Irreversible Teardown Sequence", classes="danger-title")
+                    yield Static(
+                        "This operation will destroy all provisioned infrastructure in strict reverse order:\n"
+                        "  [bold]1. Active Workstations[/] (all workstation instances and host configs)\n"
+                        "  [bold]2. User Foundation[/]    (VPC, Subnet, Cloud NAT, Cluster, Registry)\n"
+                        "  [bold]3. Admin Bootstrap[/]    (IAM bindings, Service Accounts, Secrets)",
+                        classes="danger-details",
+                    )
+                    yield Static("", id="active-ws-count-label", classes="danger-details")
 
-            # Configuration Options
-            with Vertical(id="options-container"):
-                with Horizontal(classes="switch-row"):
-                    yield Label("Skip Admin Bootstrap (keep IAM roles, SAs, and PAT secret intact):", classes="switch-label")
-                    yield Switch(value=False, id="switch-skip-admin")
+                # Configuration Options
+                with Vertical(id="options-container"):
+                    with Horizontal(classes="switch-row"):
+                        yield Label("Skip Admin Bootstrap (keep IAM roles, SAs, and PAT secret intact):", classes="switch-label")
+                        yield Switch(value=False, id="switch-skip-admin")
 
-                with Horizontal(classes="switch-row"):
-                    yield Label("Delete Terraform GCS state buckets permanently:", classes="switch-label")
-                    yield Switch(value=False, id="switch-delete-state")
+                    with Horizontal(classes="switch-row"):
+                        yield Label("Delete Terraform GCS state buckets permanently:", classes="switch-label")
+                        yield Switch(value=False, id="switch-delete-state")
 
-            # Safety Confirmation Gate
-            with Vertical(classes="gate-container"):
-                yield Label("Type 'NUKE' to unlock the teardown operation:", classes="gate-label")
-                yield Input(
-                    placeholder="Type NUKE to unlock",
-                    id="input-confirm-nuke",
-                )
-                yield Static("", id="msg-nuke-gate", classes="validation-msg")
+                # Safety Confirmation Gate
+                with Vertical(classes="gate-container"):
+                    yield Label("Type 'NUKE' to unlock the teardown operation:", classes="gate-label")
+                    yield Input(
+                        placeholder="Type NUKE to unlock",
+                        id="input-confirm-nuke",
+                    )
+                    yield Static("", id="msg-nuke-gate", classes="validation-msg")
 
-            # Streaming log widget
-            yield TerraformLog(id="nuke-tf-log")
+                # Streaming log widget
+                yield TerraformLog(id="nuke-tf-log")
 
-            # Summary card
-            with Vertical(id="nuke-summary", classes="hidden"):
-                yield Label("🎉 Teardown Complete!", classes="summary-title")
-                yield Static("", id="summary-details")
+                # Summary card
+                with Vertical(id="nuke-summary", classes="hidden"):
+                    yield Label("🎉 Teardown Complete!", classes="summary-title")
+                    yield Static("", id="summary-details")
 
             # Button bar
             with Horizontal(classes="button-bar"):

@@ -6,7 +6,7 @@ import subprocess
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import (
     Button,
@@ -80,11 +80,14 @@ class CICDPrerequisites(Screen):
     #prereq-container {
         width: 90;
         max-width: 96%;
-        height: auto;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #prereq-scroll {
+        height: 1fr;
     }
     #prereq-title {
         text-style: bold;
@@ -173,63 +176,64 @@ class CICDPrerequisites(Screen):
                 id="prereq-subtitle",
             )
 
-            # Target Environment Settings
-            with Vertical(classes="config-box"):
-                yield Label("Target GCP Project ID:", classes="form-label")
-                yield Input(
-                    value=self.config.project_id,
-                    placeholder="e.g. user-workstations",
-                    id="input-project-id",
-                )
-                yield Label("GCP Region:", classes="form-label")
-                yield Select(
-                    options=REGION_OPTIONS,
-                    value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
-                    allow_blank=False,
-                    id="select-region",
-                )
+            with VerticalScroll(id="prereq-scroll"):
+                # Target Environment Settings
+                with Vertical(classes="config-box"):
+                    yield Label("Target GCP Project ID:", classes="form-label")
+                    yield Input(
+                        value=self.config.project_id,
+                        placeholder="e.g. user-workstations",
+                        id="input-project-id",
+                    )
+                    yield Label("GCP Region:", classes="form-label")
+                    yield Select(
+                        options=REGION_OPTIONS,
+                        value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
+                        allow_blank=False,
+                        id="select-region",
+                    )
 
-            # Step 1: GitHub PAT
-            with Vertical(classes="card-section"):
-                yield Label("Step 1: GitHub Personal Access Token (PAT)", classes="card-title")
-                yield Static(
-                    "[bold yellow]⚠️  Cloud Build requires a CLASSIC Personal Access Token.[/bold yellow]\n"
-                    "[dim]   Fine-grained tokens do NOT work with Cloud Build connections.[/dim]\n\n"
-                    "[bold]Required scopes:[/]\n"
-                    "  [green]✅ repo[/]              Source code access (read/clone for builds)\n"
-                    "  [green]✅ read:user[/]         User identity verification\n"
-                    "  [green]✅ admin:repo_hook[/]   Webhook management (for push triggers)\n"
-                    "  [dim]○  read:org[/]           If repo is in a GitHub organization\n\n"
-                    "[cyan]Create one at: https://github.com/settings/tokens/new[/cyan]",
-                    classes="guidance-box",
-                )
-                yield Label("Status: Checking...", id="lbl-pat-status", classes="status-indicator")
-                yield Input(
-                    placeholder="Paste Classic GitHub PAT (ghp_...)",
-                    password=True,
-                    id="input-pat",
-                )
-                with Horizontal(classes="action-row"):
-                    yield Button("Store PAT in Secret Manager", id="btn-store-pat", variant="primary")
-                yield Static("", id="msg-pat-feedback", classes="feedback-msg")
+                # Step 1: GitHub PAT
+                with Vertical(classes="card-section"):
+                    yield Label("Step 1: GitHub Personal Access Token (PAT)", classes="card-title")
+                    yield Static(
+                        "[bold yellow]⚠️  Cloud Build requires a CLASSIC Personal Access Token.[/bold yellow]\n"
+                        "[dim]   Fine-grained tokens do NOT work with Cloud Build connections.[/dim]\n\n"
+                        "[bold]Required scopes:[/]\n"
+                        "  [green]✅ repo[/]              Source code access (read/clone for builds)\n"
+                        "  [green]✅ read:user[/]         User identity verification\n"
+                        "  [green]✅ admin:repo_hook[/]   Webhook management (for push triggers)\n"
+                        "  [dim]○  read:org[/]           If repo is in a GitHub organization\n\n"
+                        "[cyan]Create one at: https://github.com/settings/tokens/new[/cyan]",
+                        classes="guidance-box",
+                    )
+                    yield Label("Status: Checking...", id="lbl-pat-status", classes="status-indicator")
+                    yield Input(
+                        placeholder="Paste Classic GitHub PAT (ghp_...)",
+                        password=True,
+                        id="input-pat",
+                    )
+                    with Horizontal(classes="action-row"):
+                        yield Button("Store PAT in Secret Manager", id="btn-store-pat", variant="primary")
+                    yield Static("", id="msg-pat-feedback", classes="feedback-msg")
 
-            # Step 2: GitHub Connection
-            with Vertical(classes="card-section"):
-                yield Label("Step 2: Cloud Build GitHub Connection", classes="card-title")
-                yield Static(
-                    "[bold cyan]ℹ️  Find your App Installation ID at: https://github.com/settings/installations[/bold cyan]\n"
-                    "[dim]   Click 'Configure' on Google Cloud Build → ID is the number in the URL:\n"
-                    "   github.com/settings/installations/<ID>[/dim]",
-                    classes="guidance-box",
-                )
-                yield Label("Status: Checking...", id="lbl-conn-status", classes="status-indicator")
-                yield Input(
-                    placeholder="Enter GitHub App Installation ID (e.g. 12345678)",
-                    id="input-app-id",
-                )
-                with Horizontal(classes="action-row"):
-                    yield Button("Create GitHub Connection", id="btn-create-conn", variant="primary")
-                yield Static("", id="msg-conn-feedback", classes="feedback-msg")
+                # Step 2: GitHub Connection
+                with Vertical(classes="card-section"):
+                    yield Label("Step 2: Cloud Build GitHub Connection", classes="card-title")
+                    yield Static(
+                        "[bold cyan]ℹ️  Find your App Installation ID at: https://github.com/settings/installations[/bold cyan]\n"
+                        "[dim]   Click 'Configure' on Google Cloud Build → ID is the number in the URL:\n"
+                        "   github.com/settings/installations/<ID>[/dim]",
+                        classes="guidance-box",
+                    )
+                    yield Label("Status: Checking...", id="lbl-conn-status", classes="status-indicator")
+                    yield Input(
+                        placeholder="Enter GitHub App Installation ID (e.g. 12345678)",
+                        id="input-app-id",
+                    )
+                    with Horizontal(classes="action-row"):
+                        yield Button("Create GitHub Connection", id="btn-create-conn", variant="primary")
+                    yield Static("", id="msg-conn-feedback", classes="feedback-msg")
 
             # Navigation Button Bar
             with Horizontal(classes="button-bar"):

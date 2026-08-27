@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Static
 from textual.worker import Worker
@@ -34,11 +34,14 @@ class AdminDeploy(Screen):
     #deploy-container {
         width: 92;
         max-width: 98%;
-        height: 95%;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #deploy-scroll {
+        height: 1fr;
     }
     #deploy-title {
         text-style: bold;
@@ -93,13 +96,14 @@ class AdminDeploy(Screen):
             yield Label("🚀 Executing Admin Bootstrap Deployment", id="deploy-title")
             yield Static("Initializing deployment...", id="deploy-status")
 
-            # Streaming log widget
-            yield TerraformLog(id="deploy-tf-log")
+            with VerticalScroll(id="deploy-scroll"):
+                # Streaming log widget
+                yield TerraformLog(id="deploy-tf-log")
 
-            # Summary card (hidden until deployment finishes)
-            with Vertical(id="deploy-summary", classes="hidden"):
-                yield Label("🎉 Admin Bootstrap Complete!", classes="summary-title")
-                yield Static("", id="summary-details")
+                # Summary card (hidden until deployment finishes)
+                with Vertical(id="deploy-summary", classes="hidden"):
+                    yield Label("🎉 Admin Bootstrap Complete!", classes="summary-title")
+                    yield Static("", id="summary-details")
 
             # Button bar
             with Horizontal(classes="button-bar"):

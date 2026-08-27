@@ -142,11 +142,14 @@ class WorkstationCreateImage(Screen):
     #create-image-container {
         width: 88;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #create-image-scroll {
+        height: 1fr;
     }
     #create-image-title {
         text-style: bold;
@@ -206,17 +209,18 @@ class WorkstationCreateImage(Screen):
                 id="create-image-subtitle",
             )
 
-            # Image selector widget
-            yield ImageSelector(
-                custom_images=[],
-                standard_images=GOOGLE_STANDARD_IMAGES,
-                id="image-selector",
-            )
+            with VerticalScroll(id="create-image-scroll"):
+                # Image selector widget
+                yield ImageSelector(
+                    custom_images=[],
+                    standard_images=GOOGLE_STANDARD_IMAGES,
+                    id="image-selector",
+                )
 
-            # Intelligent defaults display panel
-            with Vertical(classes="defaults-card"):
-                yield Label("💡 Intelligent Image Defaults", classes="defaults-title")
-                yield Static(self._format_defaults_text(), id="defaults-details", classes="defaults-content")
+                # Intelligent defaults display panel
+                with Vertical(classes="defaults-card"):
+                    yield Label("💡 Intelligent Image Defaults", classes="defaults-title")
+                    yield Static(self._format_defaults_text(), id="defaults-details", classes="defaults-content")
 
             # Button bar
             with Horizontal(classes="button-bar"):
@@ -314,15 +318,17 @@ class WorkstationConfigure(Screen):
         align: center top;
         background: $background;
     }
-    #configure-scroll {
+    #configure-container {
         width: 88;
         max-width: 95%;
-        height: auto;
-        max-height: 90%;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #configure-scroll {
+        height: 1fr;
     }
     #configure-title {
         text-style: bold;
@@ -371,82 +377,83 @@ class WorkstationConfigure(Screen):
             current_step=1,
             id="ws-step-progress",
         )
-        with VerticalScroll(id="configure-scroll"):
+        with Vertical(id="configure-container"):
             yield Label("⚙️ Step 2: Configure Workstation Parameters", id="configure-title")
 
-            # Display Name
-            yield Label("Display Name:", classes="form-label")
-            yield Static("Human-readable name for the workstation (e.g. 'CE Dev').", classes="form-help")
-            yield Input(
-                value=self.config.workstation_display_name,
-                placeholder="e.g. CE Dev",
-                id="input-display-name",
-            )
-            yield Static("", id="msg-display-name", classes="validation-msg")
+            with VerticalScroll(id="configure-scroll"):
+                # Display Name
+                yield Label("Display Name:", classes="form-label")
+                yield Static("Human-readable name for the workstation (e.g. 'CE Dev').", classes="form-help")
+                yield Input(
+                    value=self.config.workstation_display_name,
+                    placeholder="e.g. CE Dev",
+                    id="input-display-name",
+                )
+                yield Static("", id="msg-display-name", classes="validation-msg")
 
-            # Workstation ID
-            yield Label("Workstation ID:", classes="form-label")
-            yield Static("Unique resource identifier (lowercase alphanumeric, hyphens, max 20 chars).", classes="form-help")
-            yield Input(
-                value=self.config.workstation_name,
-                placeholder="e.g. ce-dev",
-                id="input-workstation-name",
-            )
-            yield Static("", id="msg-workstation-name", classes="validation-msg")
+                # Workstation ID
+                yield Label("Workstation ID:", classes="form-label")
+                yield Static("Unique resource identifier (lowercase alphanumeric, hyphens, max 20 chars).", classes="form-help")
+                yield Input(
+                    value=self.config.workstation_name,
+                    placeholder="e.g. ce-dev",
+                    id="input-workstation-name",
+                )
+                yield Static("", id="msg-workstation-name", classes="validation-msg")
 
-            # Machine Type
-            m_src = "(from image label)" if self.defaults.machine_type_source == "image_label" else "(platform default)"
-            yield Label(f"Machine Type [dim]{m_src}[/dim]:", classes="form-label")
-            yield Static("GCP Compute Engine machine type (e.g. e2-standard-4, n2-standard-8).", classes="form-help")
-            yield Input(
-                value=self.config.machine_type or "e2-standard-4",
-                placeholder="e2-standard-4",
-                id="input-machine-type",
-            )
-            yield Static("", id="msg-machine-type", classes="validation-msg")
+                # Machine Type
+                m_src = "(from image label)" if self.defaults.machine_type_source == "image_label" else "(platform default)"
+                yield Label(f"Machine Type [dim]{m_src}[/dim]:", classes="form-label")
+                yield Static("GCP Compute Engine machine type (e.g. e2-standard-4, n2-standard-8).", classes="form-help")
+                yield Input(
+                    value=self.config.machine_type or "e2-standard-4",
+                    placeholder="e2-standard-4",
+                    id="input-machine-type",
+                )
+                yield Static("", id="msg-machine-type", classes="validation-msg")
 
-            # Disk Size (GB)
-            d_src = "(from image label)" if self.defaults.disk_size_source == "image_label" else "(platform default)"
-            yield Label(f"Persistent Disk Size (GB) [dim]{d_src}[/dim]:", classes="form-label")
-            yield Static("Persistent home directory disk capacity in Gigabytes (min 10, max 64000).", classes="form-help")
-            yield Input(
-                value=str(self.config.workstation_disk_size or 100),
-                placeholder="100",
-                id="input-disk-size",
-            )
-            yield Static("", id="msg-disk-size", classes="validation-msg")
+                # Disk Size (GB)
+                d_src = "(from image label)" if self.defaults.disk_size_source == "image_label" else "(platform default)"
+                yield Label(f"Persistent Disk Size (GB) [dim]{d_src}[/dim]:", classes="form-label")
+                yield Static("Persistent home directory disk capacity in Gigabytes (min 10, max 64000).", classes="form-help")
+                yield Input(
+                    value=str(self.config.workstation_disk_size or 100),
+                    placeholder="100",
+                    id="input-disk-size",
+                )
+                yield Static("", id="msg-disk-size", classes="validation-msg")
 
-            # Idle Timeout
-            i_src = "(from image label)" if self.defaults.idle_timeout_source == "image_label" else "(platform default)"
-            yield Label(f"Idle Timeout (seconds) [dim]{i_src}[/dim]:", classes="form-label")
-            yield Static("Automatically stops inactive workstation (e.g. 21600s = 6h, 0 to disable).", classes="form-help")
-            yield Input(
-                value=str(self.config.idle_timeout if self.config.idle_timeout is not None else 21600),
-                placeholder="21600",
-                id="input-idle-timeout",
-            )
-            yield Static("", id="msg-idle-timeout", classes="validation-msg")
+                # Idle Timeout
+                i_src = "(from image label)" if self.defaults.idle_timeout_source == "image_label" else "(platform default)"
+                yield Label(f"Idle Timeout (seconds) [dim]{i_src}[/dim]:", classes="form-label")
+                yield Static("Automatically stops inactive workstation (e.g. 21600s = 6h, 0 to disable).", classes="form-help")
+                yield Input(
+                    value=str(self.config.idle_timeout if self.config.idle_timeout is not None else 21600),
+                    placeholder="21600",
+                    id="input-idle-timeout",
+                )
+                yield Static("", id="msg-idle-timeout", classes="validation-msg")
 
-            # Running Timeout
-            r_src = "(from image label)" if self.defaults.running_timeout_source == "image_label" else "(platform default)"
-            yield Label(f"Running Timeout (seconds) [dim]{r_src}[/dim]:", classes="form-label")
-            yield Static("Maximum continuous running duration (e.g. 43200s = 12h, 0 to disable).", classes="form-help")
-            yield Input(
-                value=str(self.config.running_timeout if self.config.running_timeout is not None else 43200),
-                placeholder="43200",
-                id="input-running-timeout",
-            )
-            yield Static("", id="msg-running-timeout", classes="validation-msg")
+                # Running Timeout
+                r_src = "(from image label)" if self.defaults.running_timeout_source == "image_label" else "(platform default)"
+                yield Label(f"Running Timeout (seconds) [dim]{r_src}[/dim]:", classes="form-label")
+                yield Static("Maximum continuous running duration (e.g. 43200s = 12h, 0 to disable).", classes="form-help")
+                yield Input(
+                    value=str(self.config.running_timeout if self.config.running_timeout is not None else 43200),
+                    placeholder="43200",
+                    id="input-running-timeout",
+                )
+                yield Static("", id="msg-running-timeout", classes="validation-msg")
 
-            # Workstation User Email
-            yield Label("Workstation User Email:", classes="form-label")
-            yield Static("Argolis identity granted access to connect to this workstation.", classes="form-help")
-            yield Input(
-                value=self.config.workstation_user,
-                placeholder="user@gcp.altostrat.com",
-                id="input-workstation-user",
-            )
-            yield Static("", id="msg-workstation-user", classes="validation-msg")
+                # Workstation User Email
+                yield Label("Workstation User Email:", classes="form-label")
+                yield Static("Argolis identity granted access to connect to this workstation.", classes="form-help")
+                yield Input(
+                    value=self.config.workstation_user,
+                    placeholder="user@gcp.altostrat.com",
+                    id="input-workstation-user",
+                )
+                yield Static("", id="msg-workstation-user", classes="validation-msg")
 
             # Button bar
             with Horizontal(classes="button-bar"):
@@ -624,11 +631,14 @@ class WorkstationReview(Screen):
     #review-container {
         width: 88;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #review-scroll {
+        height: 1fr;
     }
     #review-title {
         text-style: bold;
@@ -685,47 +695,48 @@ class WorkstationReview(Screen):
                 id="review-subtitle",
             )
 
-            # 1. Target files panel
-            with Vertical(classes="review-panel"):
-                yield Label("📁 Files to Generate in Workspace", classes="panel-title")
-                target_dir = f"terraform/active-workstations/{self.config.workstation_name}/"
-                yield Static(
-                    f"Directory: [bold cyan]{target_dir}[/]\n"
-                    "  📄 [bold]main.tf[/]         — Remote state lookup & workstation module\n"
-                    "  📄 [bold]variables.tf[/]    — Input variable declarations\n"
-                    "  📄 [bold]provider.tf[/]     — Google provider & SA impersonation\n"
-                    "  📄 [bold]backend.tf[/]      — GCS remote backend\n"
-                    "  📄 [bold]terraform.tfvars[/] — Workstation parameter assignments",
-                    classes="panel-item",
+            with VerticalScroll(id="review-scroll"):
+                # 1. Target files panel
+                with Vertical(classes="review-panel"):
+                    yield Label("📁 Files to Generate in Workspace", classes="panel-title")
+                    target_dir = f"terraform/active-workstations/{self.config.workstation_name}/"
+                    yield Static(
+                        f"Directory: [bold cyan]{target_dir}[/]\n"
+                        "  📄 [bold]main.tf[/]         — Remote state lookup & workstation module\n"
+                        "  📄 [bold]variables.tf[/]    — Input variable declarations\n"
+                        "  📄 [bold]provider.tf[/]     — Google provider & SA impersonation\n"
+                        "  📄 [bold]backend.tf[/]      — GCS remote backend\n"
+                        "  📄 [bold]terraform.tfvars[/] — Workstation parameter assignments",
+                        classes="panel-item",
+                    )
+
+                # 2. Tfvars preview widget
+                yield TfvarsPreview(
+                    content=self.config.to_hcl(),
+                    file_path=f"terraform/active-workstations/{self.config.workstation_name}/terraform.tfvars",
+                    id="ws-tfvars-preview",
                 )
 
-            # 2. Tfvars preview widget
-            yield TfvarsPreview(
-                content=self.config.to_hcl(),
-                file_path=f"terraform/active-workstations/{self.config.workstation_name}/terraform.tfvars",
-                id="ws-tfvars-preview",
-            )
+                # 3. Pre-Terraform actions panel
+                with Vertical(classes="review-panel"):
+                    yield Label("⚙️ Pre-Terraform Actions (GCP / GCS)", classes="panel-title")
+                    foundation_bucket = f"tfstate-{self.config.project_id}" if self.config.tfstate_project else f"{self.config.project_id}-foundation-tfstate"
+                    yield Static(
+                        f"• Ensure state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/]\n"
+                        f"• Connect remote foundation state: [cyan]gs://{foundation_bucket}[/]\n"
+                        f"• Generate workspace files in [cyan]terraform/active-workstations/{self.config.workstation_name}/[/]",
+                        classes="panel-item",
+                    )
 
-            # 3. Pre-Terraform actions panel
-            with Vertical(classes="review-panel"):
-                yield Label("⚙️ Pre-Terraform Actions (GCP / GCS)", classes="panel-title")
-                foundation_bucket = f"tfstate-{self.config.project_id}" if self.config.tfstate_project else f"{self.config.project_id}-foundation-tfstate"
-                yield Static(
-                    f"• Ensure state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/]\n"
-                    f"• Connect remote foundation state: [cyan]gs://{foundation_bucket}[/]\n"
-                    f"• Generate workspace files in [cyan]terraform/active-workstations/{self.config.workstation_name}/[/]",
-                    classes="panel-item",
-                )
-
-            # 4. Terraform-managed resources panel
-            with Vertical(classes="review-panel"):
-                yield Label("📦 Terraform-Managed Workstation Resources", classes="panel-title")
-                yield Static(
-                    f"• Workstation Config: [cyan]{self.config.workstation_name}-config[/] ([dim]Machine: {self.config.machine_type}, Disk: {self.config.workstation_disk_size}GB[/dim])\n"
-                    f"• Workstation Instance: [cyan]{self.config.workstation_name}[/] ([dim]Display: '{self.config.workstation_display_name}'[/dim])\n"
-                    f"• IAM Member Binding: [cyan]roles/workstations.user[/] granted to [cyan]{self.config.workstation_user}[/]",
-                    classes="panel-item",
-                )
+                # 4. Terraform-managed resources panel
+                with Vertical(classes="review-panel"):
+                    yield Label("📦 Terraform-Managed Workstation Resources", classes="panel-title")
+                    yield Static(
+                        f"• Workstation Config: [cyan]{self.config.workstation_name}-config[/] ([dim]Machine: {self.config.machine_type}, Disk: {self.config.workstation_disk_size}GB[/dim])\n"
+                        f"• Workstation Instance: [cyan]{self.config.workstation_name}[/] ([dim]Display: '{self.config.workstation_display_name}'[/dim])\n"
+                        f"• IAM Member Binding: [cyan]roles/workstations.user[/] granted to [cyan]{self.config.workstation_user}[/]",
+                        classes="panel-item",
+                    )
 
             # Button bar
             with Horizontal(classes="button-bar"):
@@ -795,11 +806,14 @@ class WorkstationDeploy(Screen):
     #deploy-container {
         width: 94;
         max-width: 98%;
-        height: 95%;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #deploy-scroll {
+        height: 1fr;
     }
     #deploy-title {
         text-style: bold;
@@ -854,13 +868,14 @@ class WorkstationDeploy(Screen):
             yield Label("🚀 Executing Workstation Deployment", id="deploy-title")
             yield Static("Initializing deployment sequence...", id="deploy-status")
 
-            # Streaming log widget
-            yield TerraformLog(id="deploy-tf-log")
+            with VerticalScroll(id="deploy-scroll"):
+                # Streaming log widget
+                yield TerraformLog(id="deploy-tf-log")
 
-            # Summary card (unhidden after deployment)
-            with Vertical(id="deploy-summary", classes="hidden"):
-                yield Label("🎉 Workstation Created Successfully!", classes="summary-title")
-                yield Static("", id="summary-details")
+                # Summary card (unhidden after deployment)
+                with Vertical(id="deploy-summary", classes="hidden"):
+                    yield Label("🎉 Workstation Created Successfully!", classes="summary-title")
+                    yield Static("", id="summary-details")
 
             # Button bar
             with Horizontal(classes="button-bar"):

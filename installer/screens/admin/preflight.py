@@ -3,7 +3,7 @@
 import shutil
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Static
 
@@ -20,17 +20,20 @@ class AdminPreflight(Screen):
 
     DEFAULT_CSS = """
     AdminPreflight {
-        align: center middle;
+        align: center top;
         background: $background;
     }
     #preflight-container {
         width: 84;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #preflight-scroll {
+        height: 1fr;
     }
     #preflight-title {
         text-style: bold;
@@ -72,7 +75,8 @@ class AdminPreflight(Screen):
                 "are present before proceeding to configuration.",
                 id="preflight-description",
             )
-            yield self.panel
+            with VerticalScroll(id="preflight-scroll"):
+                yield self.panel
             with Horizontal(classes="button-bar"):
                 yield Button("Cancel", id="btn-cancel", variant="default")
                 yield Button("Re-run Checks", id="btn-rerun", variant="default")

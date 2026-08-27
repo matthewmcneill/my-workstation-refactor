@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import (
     Button,
@@ -85,11 +85,14 @@ class FoundationConfigure(Screen):
     #configure-container {
         width: 86;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #configure-scroll {
+        height: 1fr;
     }
     #configure-title {
         text-style: bold;
@@ -155,39 +158,40 @@ class FoundationConfigure(Screen):
         with Vertical(id="configure-container"):
             yield Label("⚙️ User Foundation Configuration", id="configure-title")
 
-            # Project ID
-            yield Label("Target GCP Project ID:", classes="form-label")
-            yield Static("The Google Cloud project hosting workstation network and cluster resources.", classes="form-help")
-            yield Input(
-                value=self.config.project_id,
-                placeholder="e.g. user-workstations",
-                id="input-project-id",
-            )
-            yield Static("", id="msg-project-id", classes="validation-msg")
-
-            # Region
-            yield Label("GCP Region:", classes="form-label")
-            yield Static("Primary region for Cloud Workstations cluster, VPC subnet, and Artifact Registry.", classes="form-help")
-            yield Select(
-                options=REGION_OPTIONS,
-                value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
-                allow_blank=False,
-                id="select-region",
-            )
-
-            # Resolved Service Account Info (Read-only)
-            with Vertical(classes="info-card"):
-                yield Label("🔑 Terraform Provisioning Identity", classes="info-card-title")
-                sa_display = (
-                    f"• Provisioning SA: [cyan]{self.config.tf_sa}[/]\n"
-                    "  [dim]Resolved automatically from Admin Bootstrap via gcloud impersonation.[/dim]"
-                    if self.config.tf_sa
-                    else (
-                        "• Provisioning Identity: [yellow]User ADC Credentials[/yellow]\n"
-                        "  [dim]Terraform Provisioner SA not found or inaccessible; falling back to active user credentials.[/dim]"
-                    )
+            with VerticalScroll(id="configure-scroll"):
+                # Project ID
+                yield Label("Target GCP Project ID:", classes="form-label")
+                yield Static("The Google Cloud project hosting workstation network and cluster resources.", classes="form-help")
+                yield Input(
+                    value=self.config.project_id,
+                    placeholder="e.g. user-workstations",
+                    id="input-project-id",
                 )
-                yield Static(sa_display, id="label-tf-sa-info", classes="info-card-content")
+                yield Static("", id="msg-project-id", classes="validation-msg")
+
+                # Region
+                yield Label("GCP Region:", classes="form-label")
+                yield Static("Primary region for Cloud Workstations cluster, VPC subnet, and Artifact Registry.", classes="form-help")
+                yield Select(
+                    options=REGION_OPTIONS,
+                    value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
+                    allow_blank=False,
+                    id="select-region",
+                )
+
+                # Resolved Service Account Info (Read-only)
+                with Vertical(classes="info-card"):
+                    yield Label("🔑 Terraform Provisioning Identity", classes="info-card-title")
+                    sa_display = (
+                        f"• Provisioning SA: [cyan]{self.config.tf_sa}[/]\n"
+                        "  [dim]Resolved automatically from Admin Bootstrap via gcloud impersonation.[/dim]"
+                        if self.config.tf_sa
+                        else (
+                            "• Provisioning Identity: [yellow]User ADC Credentials[/yellow]\n"
+                            "  [dim]Terraform Provisioner SA not found or inaccessible; falling back to active user credentials.[/dim]"
+                        )
+                    )
+                    yield Static(sa_display, id="label-tf-sa-info", classes="info-card-content")
 
             # Button bar
             with Horizontal(classes="button-bar"):

@@ -3,7 +3,7 @@
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Label, Static
 
@@ -28,11 +28,14 @@ class CICDStatus(Screen):
     #status-container {
         width: 96;
         max-width: 98%;
-        height: auto;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #status-scroll {
+        height: 1fr;
     }
     #status-title {
         text-style: bold;
@@ -97,22 +100,23 @@ class CICDStatus(Screen):
                 id="status-subtitle",
             )
 
-            # Card 1: Connection & Secret Details
-            with Vertical(classes="status-card"):
-                yield Label("🔗 Connection & Secret Health", classes="card-title")
-                yield Static("Loading connection and secret details...", id="lbl-conn-details")
+            with VerticalScroll(id="status-scroll"):
+                # Card 1: Connection & Secret Details
+                with Vertical(classes="status-card"):
+                    yield Label("🔗 Connection & Secret Health", classes="card-title")
+                    yield Static("Loading connection and secret details...", id="lbl-conn-details")
 
-            # Card 2: Cloud Build Triggers
-            with Vertical(classes="status-card"):
-                yield Label("⚡ Cloud Build Push Triggers", classes="card-title")
-                with Vertical(classes="table-box"):
-                    yield DataTable(id="table-status-triggers", cursor_type="row")
+                # Card 2: Cloud Build Triggers
+                with Vertical(classes="status-card"):
+                    yield Label("⚡ Cloud Build Push Triggers", classes="card-title")
+                    with Vertical(classes="table-box"):
+                        yield DataTable(id="table-status-triggers", cursor_type="row")
 
-            # Card 3: Cloud Scheduler Jobs
-            with Vertical(classes="status-card"):
-                yield Label("⏰ Scheduled Weekly Rebuild Jobs", classes="card-title")
-                with Vertical(classes="table-box"):
-                    yield DataTable(id="table-status-schedulers", cursor_type="row")
+                # Card 3: Cloud Scheduler Jobs
+                with Vertical(classes="status-card"):
+                    yield Label("⏰ Scheduled Weekly Rebuild Jobs", classes="card-title")
+                    with Vertical(classes="table-box"):
+                        yield DataTable(id="table-status-schedulers", cursor_type="row")
 
             # Button Bar
             with Horizontal(classes="button-bar"):

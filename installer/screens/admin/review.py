@@ -26,11 +26,14 @@ class AdminReview(Screen):
     #review-container {
         width: 86;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #review-scroll {
+        height: 1fr;
     }
     #review-title {
         text-style: bold;
@@ -87,50 +90,51 @@ class AdminReview(Screen):
                 id="review-subtitle",
             )
 
-            # 1. tfvars preview
-            yield TfvarsPreview(
-                content=self.config.to_hcl(),
-                file_path="terraform/admin-bootstrap/terraform.tfvars",
-                id="admin-tfvars-preview",
-            )
-
-            # 2. Pre-Terraform actions panel
-            with Vertical(classes="review-panel"):
-                yield Label("⚙️ Pre-Terraform Actions (GCP / gcloud)", classes="panel-title")
-                yield Static(
-                    f"• Target GCP Project: [cyan]{self.config.project_id}[/] (verify or create)\n"
-                    f"• Set active gcloud project to [cyan]{self.config.project_id}[/]\n"
-                    "• Enable core GCP APIs:\n"
-                    "    [dim]serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, accesscontextmanager[/dim]\n"
-                    f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/] ([dim]region: {self.config.region}[/dim])\n"
-                    "• Verify Application Default Credentials (ADC) or configure OAuth access token fallback\n"
-                    + (
-                        f"• Grant org-level [cyan]roles/accesscontextmanager.policyAdmin[/] on [cyan]{self.config.organization_id}[/]\n"
-                        if self.config.enable_vpc_sc
-                        else ""
-                    ),
-                    classes="panel-item",
+            with VerticalScroll(id="review-scroll"):
+                # 1. tfvars preview
+                yield TfvarsPreview(
+                    content=self.config.to_hcl(),
+                    file_path="terraform/admin-bootstrap/terraform.tfvars",
+                    id="admin-tfvars-preview",
                 )
 
-            # 3. Terraform-managed resources panel
-            with Vertical(classes="review-panel"):
-                yield Label("📦 Terraform-Managed Resources", classes="panel-title")
-                yield Static(
-                    "• Service Accounts (4):\n"
-                    "    - [cyan]my-workstation-sa[/] (workstation host runtime identity)\n"
-                    "    - [cyan]my-workstation-cloudbuild-sa[/] (custom image builder identity)\n"
-                    "    - [cyan]terraform-provisioner-sa[/] (least-privilege Terraform runner identity)\n"
-                    "    - [cyan]my-workstation-scheduler-sa[/] (workstation schedule auto-stop/start)\n"
-                    f"• IAM Role Bindings granted to tenant user: [cyan]{self.config.workstation_user}[/]\n"
-                    "• Secret Manager Secret: [cyan]github-pat-secret[/] (empty placeholder for CI/CD)\n"
-                    "• Additional required GCP Service APIs\n"
-                    + (
-                        f"• Access Context Manager access policy & perimeter configuration ([cyan]{self.config.organization_id}[/])\n"
-                        if self.config.enable_vpc_sc
-                        else ""
-                    ),
-                    classes="panel-item",
-                )
+                # 2. Pre-Terraform actions panel
+                with Vertical(classes="review-panel"):
+                    yield Label("⚙️ Pre-Terraform Actions (GCP / gcloud)", classes="panel-title")
+                    yield Static(
+                        f"• Target GCP Project: [cyan]{self.config.project_id}[/] (verify or create)\n"
+                        f"• Set active gcloud project to [cyan]{self.config.project_id}[/]\n"
+                        "• Enable core GCP APIs:\n"
+                        "    [dim]serviceusage, cloudresourcemanager, storage, secretmanager, cloudbuild, accesscontextmanager[/dim]\n"
+                        f"• Ensure Terraform state GCS bucket: [cyan]gs://{self.config.effective_tfstate_bucket}[/] ([dim]region: {self.config.region}[/dim])\n"
+                        "• Verify Application Default Credentials (ADC) or configure OAuth access token fallback\n"
+                        + (
+                            f"• Grant org-level [cyan]roles/accesscontextmanager.policyAdmin[/] on [cyan]{self.config.organization_id}[/]\n"
+                            if self.config.enable_vpc_sc
+                            else ""
+                        ),
+                        classes="panel-item",
+                    )
+
+                # 3. Terraform-managed resources panel
+                with Vertical(classes="review-panel"):
+                    yield Label("📦 Terraform-Managed Resources", classes="panel-title")
+                    yield Static(
+                        "• Service Accounts (4):\n"
+                        "    - [cyan]my-workstation-sa[/] (workstation host runtime identity)\n"
+                        "    - [cyan]my-workstation-cloudbuild-sa[/] (custom image builder identity)\n"
+                        "    - [cyan]terraform-provisioner-sa[/] (least-privilege Terraform runner identity)\n"
+                        "    - [cyan]my-workstation-scheduler-sa[/] (workstation schedule auto-stop/start)\n"
+                        f"• IAM Role Bindings granted to tenant user: [cyan]{self.config.workstation_user}[/]\n"
+                        "• Secret Manager Secret: [cyan]github-pat-secret[/] (empty placeholder for CI/CD)\n"
+                        "• Additional required GCP Service APIs\n"
+                        + (
+                            f"• Access Context Manager access policy & perimeter configuration ([cyan]{self.config.organization_id}[/])\n"
+                            if self.config.enable_vpc_sc
+                            else ""
+                        ),
+                        classes="panel-item",
+                    )
 
             # Button bar
             with Horizontal(classes="button-bar"):

@@ -100,11 +100,14 @@ class AdminConfigure(Screen):
     #configure-container {
         width: 84;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #configure-scroll {
+        height: 1fr;
     }
     #configure-title {
         text-style: bold;
@@ -171,80 +174,81 @@ class AdminConfigure(Screen):
         with Vertical(id="configure-container"):
             yield Label("⚙️ Admin Bootstrap Configuration", id="configure-title")
 
-            # Project ID
-            yield Label("Target GCP Project ID:", classes="form-label")
-            yield Static("Select from available projects or enter manually below.", classes="form-help")
-            yield Select(
-                options=[],
-                prompt="Loading projects...",
-                allow_blank=True,
-                id="select-project-id",
-            )
-            yield Input(
-                value=self.config.project_id,
-                placeholder="Or enter project ID manually",
-                id="input-project-id",
-            )
-            yield Static("", id="msg-project-id", classes="validation-msg")
-
-            # TF State Project
-            yield Label("TF State Project (optional):", classes="form-label")
-            yield Static("Separate project for Terraform state buckets. Leave empty to use resource project.", classes="form-help")
-            yield Select(
-                options=[],
-                prompt="Loading projects...",
-                allow_blank=True,
-                id="select-tfstate-project",
-            )
-            yield Input(
-                value=self.config.tfstate_project,
-                placeholder="Or enter tfstate project ID manually (optional)",
-                id="input-tfstate-project",
-            )
-            yield Static("", id="msg-tfstate-project", classes="validation-msg")
-
-            # Region
-            yield Label("GCP Region:", classes="form-label")
-            yield Static("Primary region for Cloud Workstations clusters and state storage.", classes="form-help")
-            yield Select(
-                options=REGION_OPTIONS,
-                value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
-                allow_blank=False,
-                id="select-region",
-            )
-
-            # Workstation User Email
-            yield Label("Workstation Tenant User Email:", classes="form-label")
-            yield Static("Argolis identity granted access to create and manage workstations.", classes="form-help")
-            yield Input(
-                value=self.config.workstation_user,
-                placeholder="user@gcp.altostrat.com",
-                id="input-workstation-user",
-            )
-            yield Static("", id="msg-user-error", classes="validation-msg")
-
-            # VPC Service Controls Toggle
-            with Horizontal(classes="vpc-sc-row"):
-                yield Label("Enable VPC Service Controls (Vertex AI / Perimeter):", classes="vpc-sc-label")
-                yield Switch(value=self.config.enable_vpc_sc, id="switch-vpc-sc")
-
-            # Organization Container (conditionally shown)
-            org_classes = "" if self.config.enable_vpc_sc else "hidden"
-            with Vertical(id="container-org", classes=org_classes):
-                yield Label("GCP Organization:", classes="form-label")
-                yield Static("Required for Access Context Manager org-level policies.", classes="form-help")
+            with VerticalScroll(id="configure-scroll"):
+                # Project ID
+                yield Label("Target GCP Project ID:", classes="form-label")
+                yield Static("Select from available projects or enter manually below.", classes="form-help")
                 yield Select(
                     options=[],
-                    prompt="Fetching organizations...",
-                    id="select-org",
-                    classes="hidden",
+                    prompt="Loading projects...",
+                    allow_blank=True,
+                    id="select-project-id",
                 )
                 yield Input(
-                    value=self.config.organization_id,
-                    placeholder="organizations/123456789",
-                    id="input-org",
+                    value=self.config.project_id,
+                    placeholder="Or enter project ID manually",
+                    id="input-project-id",
                 )
-                yield Static("", id="msg-org", classes="validation-msg")
+                yield Static("", id="msg-project-id", classes="validation-msg")
+
+                # TF State Project
+                yield Label("TF State Project (optional):", classes="form-label")
+                yield Static("Separate project for Terraform state buckets. Leave empty to use resource project.", classes="form-help")
+                yield Select(
+                    options=[],
+                    prompt="Loading projects...",
+                    allow_blank=True,
+                    id="select-tfstate-project",
+                )
+                yield Input(
+                    value=self.config.tfstate_project,
+                    placeholder="Or enter tfstate project ID manually (optional)",
+                    id="input-tfstate-project",
+                )
+                yield Static("", id="msg-tfstate-project", classes="validation-msg")
+
+                # Region
+                yield Label("GCP Region:", classes="form-label")
+                yield Static("Primary region for Cloud Workstations clusters and state storage.", classes="form-help")
+                yield Select(
+                    options=REGION_OPTIONS,
+                    value=self.config.region if self.config.region in [val for _, val in REGION_OPTIONS] else "europe-west2",
+                    allow_blank=False,
+                    id="select-region",
+                )
+
+                # Workstation User Email
+                yield Label("Workstation Tenant User Email:", classes="form-label")
+                yield Static("Argolis identity granted access to create and manage workstations.", classes="form-help")
+                yield Input(
+                    value=self.config.workstation_user,
+                    placeholder="user@gcp.altostrat.com",
+                    id="input-workstation-user",
+                )
+                yield Static("", id="msg-user-error", classes="validation-msg")
+
+                # VPC Service Controls Toggle
+                with Horizontal(classes="vpc-sc-row"):
+                    yield Label("Enable VPC Service Controls (Vertex AI / Perimeter):", classes="vpc-sc-label")
+                    yield Switch(value=self.config.enable_vpc_sc, id="switch-vpc-sc")
+
+                # Organization Container (conditionally shown)
+                org_classes = "" if self.config.enable_vpc_sc else "hidden"
+                with Vertical(id="container-org", classes=org_classes):
+                    yield Label("GCP Organization:", classes="form-label")
+                    yield Static("Required for Access Context Manager org-level policies.", classes="form-help")
+                    yield Select(
+                        options=[],
+                        prompt="Fetching organizations...",
+                        id="select-org",
+                        classes="hidden",
+                    )
+                    yield Input(
+                        value=self.config.organization_id,
+                        placeholder="organizations/123456789",
+                        id="input-org",
+                    )
+                    yield Static("", id="msg-org", classes="validation-msg")
 
             # Button bar
             with Horizontal(classes="button-bar"):

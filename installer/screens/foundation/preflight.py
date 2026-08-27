@@ -4,7 +4,7 @@ import shutil
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Static
 
@@ -26,11 +26,14 @@ class FoundationPreflight(Screen):
     #preflight-container {
         width: 86;
         max-width: 95%;
-        height: auto;
+        height: 1fr;
         margin: 1 2;
         padding: 1 2;
         background: $surface;
         border: solid $primary;
+    }
+    #preflight-scroll {
+        height: 1fr;
     }
     #preflight-title {
         text-style: bold;
@@ -81,12 +84,13 @@ class FoundationPreflight(Screen):
                 "Admin Bootstrap prerequisites, and provisioning identity before setting up network and cluster resources.",
                 id="preflight-description",
             )
-            yield self.panel
-            yield Static(
-                "💡 [dim]Terraform can't resolve its own service account because the provider needs the SA to initialise, "
-                "but the SA comes from remote state which needs the provider. Resolving via gcloud.[/dim]",
-                id="preflight-sa-explanation",
-            )
+            with VerticalScroll(id="preflight-scroll"):
+                yield self.panel
+                yield Static(
+                    "💡 [dim]Terraform can't resolve its own service account because the provider needs the SA to initialise, "
+                    "but the SA comes from remote state which needs the provider. Resolving via gcloud.[/dim]",
+                    id="preflight-sa-explanation",
+                )
             with Horizontal(classes="button-bar"):
                 yield Button("Cancel", id="btn-cancel", variant="default")
                 yield Button("Re-run Checks", id="btn-rerun", variant="default")

@@ -6,7 +6,7 @@ import shutil
 from typing import Any
 
 from textual.app import ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Footer, Header, Label, Static, Switch
 from textual.worker import Worker
@@ -28,12 +28,14 @@ class WorkstationDestroy(Screen):
     #destroy-container {
         width: 92;
         max-width: 98%;
-        height: auto;
-        max-height: 95%;
+        height: 1fr;
         margin: 1 1;
         padding: 1 2;
         background: $surface;
         border: solid $error;
+    }
+    #destroy-scroll {
+        height: 1fr;
     }
     #destroy-title {
         text-style: bold;
@@ -115,26 +117,27 @@ class WorkstationDestroy(Screen):
             yield Label("🗑️ Destroy Cloud Workstation", id="destroy-title")
             yield Static("Review workstation details and confirm permanent teardown.", id="destroy-status")
 
-            # Warning & Details Panel
-            with Vertical(id="warning-panel", classes="warning-panel"):
-                yield Label("⚠️ Destruction Target", classes="warning-title")
-                yield Static(self._format_ws_details(), id="ws-details-text", classes="warning-details")
+            with VerticalScroll(id="destroy-scroll"):
+                # Warning & Details Panel
+                with Vertical(id="warning-panel", classes="warning-panel"):
+                    yield Label("⚠️ Destruction Target", classes="warning-title")
+                    yield Static(self._format_ws_details(), id="ws-details-text", classes="warning-details")
 
-            # Options Switch
-            with Horizontal(id="switch-row", classes="switch-row"):
-                yield Label(
-                    "Delete Terraform GCS state bucket and remove local directory after destroy:",
-                    classes="switch-label",
-                )
-                yield Switch(value=True, id="switch-delete-state")
+                # Options Switch
+                with Horizontal(id="switch-row", classes="switch-row"):
+                    yield Label(
+                        "Delete Terraform GCS state bucket and remove local directory after destroy:",
+                        classes="switch-label",
+                    )
+                    yield Switch(value=True, id="switch-delete-state")
 
-            # Streaming log widget
-            yield TerraformLog(id="destroy-tf-log")
+                # Streaming log widget
+                yield TerraformLog(id="destroy-tf-log")
 
-            # Summary card (hidden until teardown complete)
-            with Vertical(id="destroy-summary", classes="hidden"):
-                yield Label("🎉 Workstation Successfully Destroyed!", classes="summary-title")
-                yield Static("", id="summary-details")
+                # Summary card (hidden until teardown complete)
+                with Vertical(id="destroy-summary", classes="hidden"):
+                    yield Label("🎉 Workstation Successfully Destroyed!", classes="summary-title")
+                    yield Static("", id="summary-details")
 
             # Button bar
             with Horizontal(classes="button-bar"):
