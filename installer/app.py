@@ -10,6 +10,12 @@ from installer.screens.admin import (
     AdminPreflight,
     AdminReview,
 )
+from installer.screens.foundation import (
+    FoundationConfigure,
+    FoundationDeploy,
+    FoundationPreflight,
+    FoundationReview,
+)
 from installer.screens.home import HomeScreen
 
 
@@ -32,6 +38,10 @@ class WorkstationInstaller(App):
         "admin_configure": AdminConfigure,
         "admin_review": AdminReview,
         "admin_deploy": AdminDeploy,
+        "foundation_preflight": FoundationPreflight,
+        "foundation_configure": FoundationConfigure,
+        "foundation_review": FoundationReview,
+        "foundation_deploy": FoundationDeploy,
     }
 
     def on_mount(self) -> None:

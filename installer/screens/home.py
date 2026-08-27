@@ -72,8 +72,8 @@ class HomeScreen(Screen):
                     yield Button(
                         "2. User Foundation (Phase 2) — Network & Clusters",
                         id="btn-user-foundation",
+                        variant="primary",
                         classes="menu-button",
-                        disabled=True,
                     )
                     yield Button(
                         "3. Workstation Lifecycle (Phase 3) — Create & Manage",
@@ -101,5 +101,9 @@ class HomeScreen(Screen):
             from installer.screens.admin.preflight import AdminPreflight
 
             self.app.push_screen(AdminPreflight())
+        elif event.button.id == "btn-user-foundation":
+            from installer.screens.foundation.preflight import FoundationPreflight
+
+            self.app.push_screen(FoundationPreflight())
         elif event.button.id == "btn-quit":
             self.app.exit()
