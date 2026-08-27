@@ -3,7 +3,7 @@
 import re
 
 ARGOLIS_ALLOWED_DOMAINS = (
-    "@gcp.altostrat.com",
+    ".altostrat.com",
     "@googlecloud.corp-partner.google.com",
 )
 
@@ -31,7 +31,7 @@ def validate_argolis_email(email: str) -> tuple[bool, str]:
         return (
             False,
             f"'{clean_email}' is not a valid Argolis identity. "
-            "Allowed domains: @gcp.altostrat.com, @googlecloud.corp-partner.google.com",
+            "Allowed domains: @*.altostrat.com, @googlecloud.corp-partner.google.com",
         )
 
     return True, ""
