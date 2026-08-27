@@ -10,6 +10,11 @@ from installer.screens.admin import (
     AdminPreflight,
     AdminReview,
 )
+from installer.screens.cicd import (
+    CICDImageTriggers,
+    CICDPrerequisites,
+    CICDStatus,
+)
 from installer.screens.foundation import (
     FoundationConfigure,
     FoundationDeploy,
@@ -58,6 +63,9 @@ class WorkstationInstaller(App):
         "workstation_deploy": WorkstationDeploy,
         "workstation_destroy": WorkstationDestroy,
         "workstation_nuke": WorkstationNuke,
+        "cicd_prerequisites": CICDPrerequisites,
+        "cicd_image_triggers": CICDImageTriggers,
+        "cicd_status": CICDStatus,
     }
 
     def on_mount(self) -> None:

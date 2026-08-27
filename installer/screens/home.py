@@ -84,8 +84,8 @@ class HomeScreen(Screen):
                     yield Button(
                         "4. CI/CD Pipeline Automation (Phase 4) — Cloud Build Triggers",
                         id="btn-cicd",
+                        variant="primary",
                         classes="menu-button",
-                        disabled=True,
                     )
                     yield Button(
                         "Quit",
@@ -109,5 +109,9 @@ class HomeScreen(Screen):
             from installer.screens.workstation.dashboard import WorkstationDashboard
 
             self.app.push_screen(WorkstationDashboard())
+        elif event.button.id == "btn-cicd":
+            from installer.screens.cicd.prerequisites import CICDPrerequisites
+
+            self.app.push_screen(CICDPrerequisites())
         elif event.button.id == "btn-quit":
             self.app.exit()
