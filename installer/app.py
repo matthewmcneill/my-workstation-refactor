@@ -4,6 +4,12 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
+from installer.screens.admin import (
+    AdminConfigure,
+    AdminDeploy,
+    AdminPreflight,
+    AdminReview,
+)
 from installer.screens.home import HomeScreen
 
 
@@ -22,6 +28,10 @@ class WorkstationInstaller(App):
 
     SCREENS = {
         "home": HomeScreen,
+        "admin_preflight": AdminPreflight,
+        "admin_configure": AdminConfigure,
+        "admin_review": AdminReview,
+        "admin_deploy": AdminDeploy,
     }
 
     def on_mount(self) -> None:

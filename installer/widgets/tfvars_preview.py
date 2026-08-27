@@ -55,7 +55,7 @@ class TfvarsPreview(Widget):
             return "[dim]No configuration loaded.[/dim]"
         return Syntax(
             self.content,
-            lexer="terraform" if "terraform" in Syntax.get_theme_names() or True else "hcl",
+            lexer="hcl",
             theme="github-dark",
             line_numbers=True,
             word_wrap=True,

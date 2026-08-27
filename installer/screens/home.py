@@ -1,13 +1,56 @@
-"""Placeholder Home screen for the Workstation Installer application."""
+"""Home screen with phase navigation for the Workstation Installer application."""
 
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical
 from textual.screen import Screen
-from textual.widgets import Footer, Header, Label, Static
+from textual.widgets import Button, Footer, Header, Label, Static
 
 
 class HomeScreen(Screen):
-    """Initial placeholder home screen."""
+    """Main home screen providing entry points to all installer lifecycle phases."""
+
+    DEFAULT_CSS = """
+    HomeScreen {
+        align: center middle;
+        background: $background;
+    }
+    #home-container {
+        width: 100%;
+        height: 1fr;
+        align: center middle;
+        padding: 1 2;
+    }
+    #home-content {
+        width: 76;
+        max-width: 95%;
+        height: auto;
+        border: double $primary;
+        background: $surface;
+        padding: 2 3;
+    }
+    #home-title {
+        width: 100%;
+        text-align: center;
+        text-style: bold;
+        color: $primary;
+        padding-bottom: 1;
+        border-bottom: solid $secondary;
+        margin-bottom: 1;
+    }
+    #home-description {
+        width: 100%;
+        padding: 0 0 1 0;
+    }
+    .home-menu {
+        width: 100%;
+        height: auto;
+        margin-top: 1;
+    }
+    .menu-button {
+        width: 100%;
+        margin-bottom: 1;
+    }
+    """
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -15,15 +58,48 @@ class HomeScreen(Screen):
             with Vertical(id="home-content"):
                 yield Label("🚀 My Workstation Installer", id="home-title")
                 yield Static(
-                    "[bold]Cloud Workstations Platform Installer[/bold]\n\n"
-                    "Welcome! This interactive TUI manages the complete lifecycle of "
-                    "Google Cloud Workstations on Argolis.\n\n"
-                    "[dim]Flows will be added in subsequent work orders:[/dim]\n"
-                    "  • [cyan]Phase 1:[/] Admin Bootstrap (IAM & Core Infrastructure)\n"
-                    "  • [cyan]Phase 2:[/] User Foundation (Networking & Workstation Clusters)\n"
-                    "  • [cyan]Phase 3:[/] Workstation Lifecycle (Creation & Customization)\n"
-                    "  • [cyan]Phase 4:[/] CI/CD Pipeline Automation (GitHub Cloud Build Triggers)\n\n"
-                    "Press [bold green]q[/bold green] to quit or [bold cyan]t[/bold cyan] to toggle theme.",
+                    "[bold]Cloud Workstations Platform Installer for Argolis[/bold]\n\n"
+                    "Select a lifecycle phase below to begin setup, configuration, or management:\n",
                     id="home-description",
                 )
+                with Vertical(classes="home-menu"):
+                    yield Button(
+                        "1. Admin Bootstrap (Phase 1) — IAM & Core Setup",
+                        id="btn-admin-bootstrap",
+                        variant="primary",
+                        classes="menu-button",
+                    )
+                    yield Button(
+                        "2. User Foundation (Phase 2) — Network & Clusters",
+                        id="btn-user-foundation",
+                        classes="menu-button",
+                        disabled=True,
+                    )
+                    yield Button(
+                        "3. Workstation Lifecycle (Phase 3) — Create & Manage",
+                        id="btn-workstation",
+                        classes="menu-button",
+                        disabled=True,
+                    )
+                    yield Button(
+                        "4. CI/CD Pipeline Automation (Phase 4) — Cloud Build Triggers",
+                        id="btn-cicd",
+                        classes="menu-button",
+                        disabled=True,
+                    )
+                    yield Button(
+                        "Quit",
+                        id="btn-quit",
+                        variant="default",
+                        classes="menu-button",
+                    )
         yield Footer()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        """Handle navigation button selections."""
+        if event.button.id == "btn-admin-bootstrap":
+            from installer.screens.admin.preflight import AdminPreflight
+
+            self.app.push_screen(AdminPreflight())
+        elif event.button.id == "btn-quit":
+            self.app.exit()
